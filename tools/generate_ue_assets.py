@@ -681,7 +681,10 @@ else if (m < 10.5)
     float scrollOff = ParamA.x;
     float swordU = uvMask.r * (158.0 / 720.0) + scrollOff;
     float swordV = saturate(uvMask.g);
-    float4 sw = Texture2DSample(AuxTex2, AuxTex2Sampler, float2(swordU, swordV));
+    // Exact nearest-neighbor pixel-center snap on native 720x42 1993 MIEKKA.SCI sword strip
+    // for crisp retro pixel-art contrast against the glossy 4K water & chrome surfaces!
+    float2 pixUV = (floor(float2(frac(swordU) * 720.0, min(swordV, 0.9999) * 42.0)) + 0.5) / float2(720.0, 42.0);
+    float4 sw = Texture2DSampleLevel(AuxTex2, AuxTex2Sampler, pixUV, 0.0);
     float blend = saturate(sw.a * surfMask);
     col = lerp(bg, sw.rgb * (1.08 + Bass * 0.15), blend);
 }

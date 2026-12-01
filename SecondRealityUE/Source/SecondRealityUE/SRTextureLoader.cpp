@@ -13,7 +13,7 @@ FString FSRTextureLoader::GetDataRootDir()
 	return FPaths::Combine(FPaths::ProjectContentDir(), TEXT("SecondRealityData"));
 }
 
-UTexture2D* FSRTextureLoader::LoadPNGTexture(const FString& RelativePathFromData, bool bSRGB, bool bWrap)
+UTexture2D* FSRTextureLoader::LoadPNGTexture(const FString& RelativePathFromData, bool bSRGB, bool bWrap, bool bNearest)
 {
 	const FString FullPath = FPaths::Combine(GetDataRootDir(), RelativePathFromData);
 	TArray<uint8> FileData;
@@ -83,9 +83,9 @@ UTexture2D* FSRTextureLoader::LoadPNGTexture(const FString& RelativePathFromData
 		return nullptr;
 	}
 
-	const bool bGenMips = (bWrap || bSRGB) && Width > 1 && Height > 1;
+	const bool bGenMips = !bNearest && (bWrap || bSRGB) && Width > 1 && Height > 1;
 	Texture->SRGB = bSRGB;
-	Texture->Filter = bGenMips ? TF_Trilinear : TF_Bilinear;
+	Texture->Filter = bNearest ? TF_Nearest : (bGenMips ? TF_Trilinear : TF_Bilinear);
 	Texture->AddressX = bWrap ? TA_Wrap : TA_Clamp;
 	Texture->AddressY = bWrap ? TA_Wrap : TA_Clamp;
 	Texture->CompressionSettings = TC_VectorDisplacementmap;

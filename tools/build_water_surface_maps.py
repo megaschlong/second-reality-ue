@@ -182,73 +182,22 @@ def build_water_uv_map():
 
 
 def build_water_sword_strip():
-    print("Extracting and 4K-enhancing MIEKKA.SCI flaming vine sword strip...")
+    print("Extracting authentic low-resolution pixel-art MIEKKA.SCI flaming vine sword strip...")
     miek = open(os.path.join(WATER_REF, "MIEKKA.SCI"), "rb").read()
     pal = np.frombuffer(miek[10:778], dtype=np.uint8).reshape(256, 3) * 4
     pix = np.frombuffer(miek[778 : 778 + 400 * 34], dtype=np.uint8).reshape(34, 400)
 
-    # Pad to 720x42 (4px top/bottom safety border + generous blank lead-in/out so sword sweeps cleanly!)
+    # Keep exact native 1993 pixel-art resolution (720x42 with blank lead-in/out margins)
+    # so the crisp chunky retro sword contrasts dramatically against the 4K glossy water & chrome surfaces!
     strip_w = 720
     strip_h = 42
-    rgb_pad = np.zeros((strip_h, strip_w, 3), dtype=np.uint8)
-    alpha_pad = np.zeros((strip_h, strip_w), dtype=np.uint8)
-    rgb_pad[4:38, 20:420] = pal[pix]
-    alpha_pad[4:38, 20:420] = (pix > 0).astype(np.uint8) * 255
-
-    # Dilate RGB color slightly into transparent neighbors so ESRGAN/bilinear has ZERO dark fringes!
-    rgb_dil = rgb_pad.copy()
-    a_work = alpha_pad > 0
-    for _ in range(4):
-        pad_c = np.pad(rgb_dil.astype(np.float32), ((1, 1), (1, 1), (0, 0)), mode="edge")
-        pad_a = np.pad(a_work.astype(np.float32), 1, mode="constant", constant_values=0.0)
-        w = pad_a[:-2, 1:-1] + pad_a[2:, 1:-1] + pad_a[1:-1, :-2] + pad_a[1:-1, 2:]
-        nz = (~a_work) & (w > 0)
-        if not np.any(nz):
-            break
-        for ch in range(3):
-            rgb_dil[..., ch][nz] = np.clip(
-                (
-                    pad_c[:-2, 1:-1, ch][nz] * pad_a[:-2, 1:-1][nz]
-                    + pad_c[2:, 1:-1, ch][nz] * pad_a[2:, 1:-1][nz]
-                    + pad_c[1:-1, :-2, ch][nz] * pad_a[1:-1, :-2][nz]
-                    + pad_c[1:-1, 2:, ch][nz] * pad_a[1:-1, 2:][nz]
-                )
-                / w[nz],
-                0,
-                255,
-            ).astype(np.uint8)
-        a_work[nz] = True
-
-    tmp_rgb_in = "/tmp/water_miekka_rgb.png"
-    tmp_rgb_x4 = "/tmp/water_miekka_rgb_x4.png"
-    tmp_a_in = "/tmp/water_miekka_a.png"
-    tmp_a_x4 = "/tmp/water_miekka_a_x4.png"
-    Image.fromarray(rgb_dil, mode="RGB").save(tmp_rgb_in)
-    Image.fromarray(np.stack([alpha_pad, alpha_pad, alpha_pad], axis=-1), mode="RGB").save(tmp_a_in)
-
-    if os.path.exists(ESRGAN_BIN):
-        for inp, outp in ((tmp_rgb_in, tmp_rgb_x4), (tmp_a_in, tmp_a_x4)):
-            subprocess.run(
-                [ESRGAN_BIN, "-i", inp, "-o", outp, "-m", ESRGAN_MODELS, "-n", "realesrgan-x4plus-anime", "-s", "4"],
-                check=True,
-            )
-        rgb_hi = Image.open(tmp_rgb_x4).convert("RGB").resize((4096, 256), Image.Resampling.LANCZOS)
-        a_hi = Image.open(tmp_a_x4).convert("L").resize((4096, 256), Image.Resampling.BICUBIC)
-    else:
-        rgb_hi = Image.fromarray(rgb_dil, mode="RGB").resize((4096, 256), Image.Resampling.BICUBIC)
-        a_hi = Image.fromarray(alpha_pad, mode="L").resize((4096, 256), Image.Resampling.BICUBIC)
-
-    a_arr = np.array(a_hi, dtype=np.float32) / 255.0
-    a_arr = np.clip((a_arr - 0.30) / 0.35, 0.0, 1.0)
-    a_arr = a_arr * a_arr * (3.0 - 2.0 * a_arr)
-
-    rgba_out = np.zeros((256, 4096, 4), dtype=np.uint8)
-    rgba_out[..., :3] = np.array(rgb_hi, dtype=np.uint8)
-    rgba_out[..., 3] = np.clip(np.round(a_arr * 255.0), 0, 255).astype(np.uint8)
+    rgba_out = np.zeros((strip_h, strip_w, 4), dtype=np.uint8)
+    rgba_out[4:38, 20:420, :3] = pal[pix]
+    rgba_out[4:38, 20:420, 3] = (pix > 0).astype(np.uint8) * 255
 
     out_path = os.path.join(TEX_DIR, "water_sword_strip.png")
     Image.fromarray(rgba_out, mode="RGBA").save(out_path, optimize=True)
-    print(f"Saved 4K Water sword strip -> {out_path} (4096x256 RGBA)")
+    print(f"Saved authentic low-res pixel-art Water sword strip -> {out_path} ({strip_w}x{strip_h} RGBA)")
     return rgba_out.astype(np.float32) / 255.0
 
 

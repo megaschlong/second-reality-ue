@@ -258,7 +258,7 @@ void ASRDemoDirector::LoadAllAssets()
 	{
 		Textures.Add(FName(TEXT("water_uv")), Tex);
 	}
-	if (UTexture2D* Tex = FSRTextureLoader::LoadPNGTexture(TEXT("Textures/water_sword_strip.png"), true, true))
+	if (UTexture2D* Tex = FSRTextureLoader::LoadPNGTexture(TEXT("Textures/water_sword_strip.png"), true, true, true))
 	{
 		Textures.Add(FName(TEXT("water_sword_strip")), Tex);
 	}
