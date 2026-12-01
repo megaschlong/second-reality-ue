@@ -315,10 +315,10 @@ else if (m < 1.5)
         // Panorama spans 2x viewport width: scrollX = 0.0 (left half) -> 0.50 (right half = U2A!)
         float2 suv = float2(saturate(UV.x * 0.50 + ParamA.x), ny);
         col = Texture2DSample(MainTex, MainTexSampler, suv).rgb;
-        // Subtle crisp 4K twinkling stars in upper sky
+        // Subtle crisp 4K twinkling stars in upper sky — locked 1:1 to panorama suv.x so they move in exact lockstep with the non-twinkling sky stars!
         if (ny < 0.54)
         {
-            float2 st = float2(UV.x * aspect + ParamA.x * 0.85, ny) * 105.0;
+            float2 st = float2(suv.x * (2.0 * aspect), ny) * 105.0;
             float2 id = floor(st);
             float2 fr = frac(st) - 0.5;
             float h = frac(sin(dot(id, float2(127.1, 311.7))) * 43758.5453);
@@ -350,6 +350,19 @@ else if (m < 2.5)
         float ny = (UV.y - yTop) / max(0.001, (yBot - yTop));
         float2 suv = float2(saturate(UV.x * 0.50 + scrollX), ny);
         float3 bg = Texture2DSample(MainTex, MainTexSampler, suv).rgb;
+        if (ny < 0.54)
+        {
+            float2 st = float2(suv.x * (2.0 * aspect), ny) * 105.0;
+            float2 id = floor(st);
+            float2 fr = frac(st) - 0.5;
+            float h = frac(sin(dot(id, float2(127.1, 311.7))) * 43758.5453);
+            if (h > 0.978)
+            {
+                float d = length(fr);
+                float tw = 0.55 + 0.45 * sin(GlobalTime * 3.5 + h * 90.0);
+                bg += smoothstep(0.13, 0.01, d) * tw * float3(0.88, 0.94, 1.0) * (1.0 - ny / 0.54) * 0.85;
+            }
+        }
 
         // Explosion epicenter right above the distant central valley (matching PAM/OUT.ANI!)
         float2 epic = float2(0.50, 0.49);
