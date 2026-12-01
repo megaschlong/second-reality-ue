@@ -1,5 +1,6 @@
 # Packaged builds & UE5 generated directories
 Build/
+dist/
 SecondRealityUE/Binaries/
 SecondRealityUE/Intermediate/
 SecondRealityUE/Saved/
