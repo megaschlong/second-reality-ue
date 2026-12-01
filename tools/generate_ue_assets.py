@@ -333,7 +333,8 @@ else if (m < 1.5)
         float ny = (UV.y - yTop) / max(0.001, (yBot - yTop));
         // Panorama spans 2x viewport width: scrollX = 0.0 (left half) -> 0.50 (right half = U2A!)
         float2 suv = float2(saturate(UV.x * 0.50 + ParamA.x), ny);
-        col = Texture2DSample(MainTex, MainTexSampler, suv).rgb;
+        float2 pixUV = (floor(min(suv, 0.99999) * float2(640.0, 152.0)) + 0.5) / float2(640.0, 152.0);
+        col = Texture2DSampleLevel(MainTex, MainTexSampler, pixUV, 0.0).rgb;
         // Subtle crisp 4K twinkling stars in upper sky — locked 1:1 to panorama suv.x so they move in exact lockstep with the non-twinkling sky stars!
         if (ny < 0.54)
         {
@@ -368,7 +369,8 @@ else if (m < 2.5)
     {
         float ny = (UV.y - yTop) / max(0.001, (yBot - yTop));
         float2 suv = float2(saturate(UV.x * 0.50 + scrollX), ny);
-        float3 bg = Texture2DSample(MainTex, MainTexSampler, suv).rgb;
+        float2 pixUV = (floor(min(suv, 0.99999) * float2(640.0, 152.0)) + 0.5) / float2(640.0, 152.0);
+        float3 bg = Texture2DSampleLevel(MainTex, MainTexSampler, pixUV, 0.0).rgb;
         if (ny < 0.54)
         {
             float2 st = float2(suv.x * (2.0 * aspect), ny) * 105.0;
@@ -439,21 +441,22 @@ else if (m < 2.5)
 }
 else if (m < 3.5)
 {
-    // MODE 3: BegLogo - SECOND REALITY Metallic Blue Beast Title!
-    // Frame 1280x928 (aspect ~1.38) centered cleanly inside 16:9 with crisp white backdrop
-    float imgAspect = 1.38;
+    // MODE 3: BegLogo - Native 1993 320x400 SECOND REALITY Title Artwork + 4K Metallic Shimmer!
+    // Exact Mode-X 4:3 CRT framing centered inside 16:9 with seamless pure-white backdrop
+    float imgAspect = 4.0 / 3.0;
     float scaleX = aspect / imgAspect;
     float2 tuv = float2((UV.x - 0.5) * scaleX + 0.5, UV.y);
-    float3 bg = float3(0.97, 0.985, 1.0);
+    float3 bg = float3(1.0, 1.0, 1.0);
     if (tuv.x >= 0.0 && tuv.x <= 1.0 && tuv.y >= 0.0 && tuv.y <= 1.0)
     {
-        col = Texture2DSample(MainTex, MainTexSampler, tuv).rgb;
+        float2 pixUV = (floor(min(tuv, 0.99999) * float2(320.0, 400.0)) + 0.5) / float2(320.0, 400.0);
+        col = Texture2DSampleLevel(MainTex, MainTexSampler, pixUV, 0.0).rgb;
     }
     else
     {
         col = bg;
     }
-    // Sweeping metallic specular shimmer over the blue metallic lettering
+    // Sweeping 4K metallic specular shimmer over the blue metallic lettering
     float sweep = exp(-pow((UV.x - UV.y * 0.45 - frac(Time * 0.16) * 2.2 + 0.6) * 12.0, 2.0));
     float blueMask = saturate((col.b - col.r) * 3.5);
     col += float3(0.35, 0.55, 0.95) * sweep * blueMask * 0.65;
@@ -568,11 +571,12 @@ else if (m < 5.5)
 }
 else if (m < 6.5)
 {
-    // MODE 6: FOREST - Authentic HILLBACK.CLX Moonlit Cobalt-Blue Clouds + Dark Green Oak Trees
-    // with 4K Surface-Mapped Lavender-Silver Scroller (POS1..3.DAT UV map + +128 palette shift)!
-    float3 bg = Texture2DSample(MainTex, MainTexSampler, UV).rgb;
+    // MODE 6: FOREST - Authentic Native 1993 320x200 HILLBACK.CLX Moonlit Cobalt-Blue Clouds + Oak Trees
+    // with 4K Surface-Mapped Lavender-Silver Scroller (POS1..3.DAT UV map + exact pixel leaf occlusion)!
+    float2 bgPixUV = (floor(min(UV, 0.99999) * float2(320.0, 200.0)) + 0.5) / float2(320.0, 200.0);
+    float3 bg = Texture2DSampleLevel(MainTex, MainTexSampler, bgPixUV, 0.0).rgb;
     float3 uvMask = Texture2DSample(AuxTex, AuxTexSampler, UV).rgb;
-    float surfMask = smoothstep(0.25, 0.65, uvMask.b);
+    float surfMask = step(0.5, uvMask.b);
     float scrollOff = ParamA.z;
     float textU = frac(uvMask.r * (237.0 / 900.0) + scrollOff);
     float textV = saturate(uvMask.g);
@@ -586,7 +590,7 @@ else if (m < 6.5)
 }
 else if (m < 7.5)
 {
-    // MODE 7: LENS - Real Physically-Inspired Refracting Crystal Magnifying Sphere!
+    // MODE 7: LENS - 4K Physically-Inspired Refracting Crystal Magnifying Sphere over Native 1993 320x200 Demon Face!
     float imgAspect = 4.0 / 3.0;
     float scaleX = aspect / imgAspect;
     float2 baseUV = float2((UV.x - 0.5) * scaleX + 0.5, UV.y);
@@ -596,13 +600,14 @@ else if (m < 7.5)
     float2 d = (UV - center) * float2(aspect, 1.0);
     float dist = length(d);
 
-    // Background sample
+    // Background sample (crisp native 1993 320x200 LENSPIC.LBM)
     if (baseUV.x >= 0.0 && baseUV.x <= 1.0 && baseUV.y >= 0.0 && baseUV.y <= 1.0)
     {
-        col = Texture2DSample(MainTex, MainTexSampler, baseUV).rgb;
+        float2 pixUV = (floor(min(baseUV, 0.99999) * float2(320.0, 200.0)) + 0.5) / float2(320.0, 200.0);
+        col = Texture2DSampleLevel(MainTex, MainTexSampler, pixUV, 0.0).rgb;
     }
 
-    // Soft cast shadow just outside/under the crystal sphere
+    // Soft 4K cast shadow just outside/under the crystal sphere
     float shadowDist = length((UV - (center + float2(0.015, 0.02))) * float2(aspect, 1.0));
     if (dist >= rad && shadowDist < rad * 1.14)
     {
@@ -614,7 +619,7 @@ else if (m < 7.5)
         float2 nd = d / max(0.0001, rad);
         float r2 = dot(nd, nd);
         float nz = sqrt(max(0.0, 1.0 - r2));
-        // Authentic spherical magnifying refraction + RGB chromatic dispersion!
+        // Authentic 4K spherical magnifying refraction + RGB chromatic dispersion!
         float refractMag = 0.42 + 0.48 * nz;
         float2 disp = nd * (refractMag - 1.0) * rad * float2(1.0 / aspect, 1.0);
 
@@ -622,12 +627,16 @@ else if (m < 7.5)
         float2 uvG = float2(((UV.x + disp.x * 1.00) - 0.5) * scaleX + 0.5, UV.y + disp.y * 1.00);
         float2 uvB = float2(((UV.x + disp.x * 0.94) - 0.5) * scaleX + 0.5, UV.y + disp.y * 0.94);
 
-        float cr = (uvR.x >= 0.0 && uvR.x <= 1.0 && uvR.y >= 0.0 && uvR.y <= 1.0) ? Texture2DSample(MainTex, MainTexSampler, uvR).r : 0.0;
-        float cg = (uvG.x >= 0.0 && uvG.x <= 1.0 && uvG.y >= 0.0 && uvG.y <= 1.0) ? Texture2DSample(MainTex, MainTexSampler, uvG).g : 0.0;
-        float cb = (uvB.x >= 0.0 && uvB.x <= 1.0 && uvB.y >= 0.0 && uvB.y <= 1.0) ? Texture2DSample(MainTex, MainTexSampler, uvB).b : 0.0;
+        float2 pR = (floor(min(uvR, 0.99999) * float2(320.0, 200.0)) + 0.5) / float2(320.0, 200.0);
+        float2 pG = (floor(min(uvG, 0.99999) * float2(320.0, 200.0)) + 0.5) / float2(320.0, 200.0);
+        float2 pB = (floor(min(uvB, 0.99999) * float2(320.0, 200.0)) + 0.5) / float2(320.0, 200.0);
+
+        float cr = (uvR.x >= 0.0 && uvR.x <= 1.0 && uvR.y >= 0.0 && uvR.y <= 1.0) ? Texture2DSampleLevel(MainTex, MainTexSampler, pR, 0.0).r : 0.0;
+        float cg = (uvG.x >= 0.0 && uvG.x <= 1.0 && uvG.y >= 0.0 && uvG.y <= 1.0) ? Texture2DSampleLevel(MainTex, MainTexSampler, pG, 0.0).g : 0.0;
+        float cb = (uvB.x >= 0.0 && uvB.x <= 1.0 && uvB.y >= 0.0 && uvB.y <= 1.0) ? Texture2DSampleLevel(MainTex, MainTexSampler, pB, 0.0).b : 0.0;
 
         float3 glassCol = float3(cr, cg, cb) * 1.28 + float3(0.04, 0.08, 0.14);
-        // Glossy specular dome highlight + fresnel crystal rim!
+        // Glossy 4K specular dome highlight + fresnel crystal rim!
         float3 norm = float3(nd.x, nd.y, nz);
         float3 lightDir = normalize(float3(-0.45, -0.52, 0.72));
         float spec = pow(saturate(dot(norm, lightDir)), 36.0);
@@ -638,16 +647,18 @@ else if (m < 7.5)
 }
 else if (m < 8.5)
 {
-    // MODE 8: ROTOZOOMER - Crisp, Artifact-Free Infinite 4K Spinning/Zooming Tiled Plane!
-    // Pure affine rotation + zoom with continuous wrapped UVs (no frac discontinuity, full trilinear mipmaps!)
+    // MODE 8: ROTOZOOMER - Smooth 4K Infinite Spinning/Zooming Tiled Plane sampling Native 1993 320x200 Demon Face!
     float ang = ParamA.x;
     float zoom = ParamA.y;
     float2 p = (UV - 0.5) * float2(aspect, 1.0);
     float r = length(p);
     float ca = cos(ang), sa = sin(ang);
     float2 rp = float2(p.x * ca - p.y * sa, p.x * sa + p.y * ca) * zoom;
-    float2 tuv = rp + 0.5 + float2(Time * 0.12, Time * 0.08);
-    col = Texture2DSample(MainTex, MainTexSampler, tuv).rgb;
+    // Preserve authentic 4:3 CRT aspect ratio for each 320x200 LENSPIC.LBM tile!
+    float2 tuv = float2(rp.x * 0.75, rp.y) + 0.5 + float2(Time * 0.12, Time * 0.08);
+    float2 wuv = frac(tuv);
+    float2 pixUV = (floor(min(wuv, 0.99999) * float2(320.0, 200.0)) + 0.5) / float2(320.0, 200.0);
+    col = Texture2DSampleLevel(MainTex, MainTexSampler, pixUV, 0.0).rgb;
     col *= (1.06 + Bass * 0.22);
     col *= (1.0 - 0.18 * r * r);
 }
@@ -690,14 +701,15 @@ else if (m < 10.5)
 }
 else if (m < 11.5)
 {
-    // MODE 11: JPLOGO - Ice Kingdom Valkyrie Rubber Jelly Drop & Wobble!
+    // MODE 11: JPLOGO - Native 1993 185x400 Ice Kingdom Valkyrie + Smooth 4K Rubber Jelly Drop & Wobble!
     float dropY = ParamA.x;
     float wobbleAmp = ParamA.y;
     float wobblePhase = ParamA.z;
-    float imgAspect = 744.0 / 960.0;
+    // Exact 1993 Mode-X CRT display aspect for 185x400 (pixels are 5/3 wider than tall -> 185*5 / (3*400))
+    float imgAspect = (185.0 * 5.0) / (3.0 * 400.0);
     float scaleX = aspect / imgAspect;
 
-    // Per-scanline elastic jelly wave + vertical squash/stretch!
+    // Smooth 4K per-scanline elastic jelly wave + vertical squash/stretch!
     float yNorm = UV.y + dropY;
     float jellyX = sin(yNorm * 9.5 + wobblePhase) * wobbleAmp * (1.0 - saturate(yNorm) * 0.35);
     float squashY = 1.0 + cos(wobblePhase) * wobbleAmp * 0.85;
@@ -705,19 +717,21 @@ else if (m < 11.5)
 
     if (tuv.x >= 0.0 && tuv.x <= 1.0 && tuv.y >= 0.0 && tuv.y <= 1.0)
     {
-        col = Texture2DSample(MainTex, MainTexSampler, tuv).rgb * 1.10;
-        // Subtle glossy ice rim highlight
-        float edge = smoothstep(0.0, 0.018, tuv.x) * smoothstep(1.0, 0.982, tuv.x);
+        float2 pixUV = (floor(min(tuv, 0.99999) * float2(185.0, 400.0)) + 0.5) / float2(185.0, 400.0);
+        col = Texture2DSampleLevel(MainTex, MainTexSampler, pixUV, 0.0).rgb * 1.08;
+        // Razor-crisp 4K anti-aliased outer silhouette keeping Marvel's symmetrical 2px white frame bright!
+        float edge = smoothstep(0.0, 0.004, tuv.x) * smoothstep(1.0, 0.996, tuv.x)
+                   * smoothstep(0.0, 0.003, tuv.y) * smoothstep(1.0, 0.997, tuv.y);
         col *= edge;
     }
 }
 else if (m < 12.5)
 {
-    // MODE 12: EndLogo - Iconic 3D Metallic FUTURE CREW Hex Nuts!
+    // MODE 12: EndLogo - Native 1993 320x400 Iconic FUTURE CREW Hex Nuts + 4K Stars & Metallic Glint!
     float imgAspect = 4.0 / 3.0;
     float scaleX = aspect / imgAspect;
     float2 tuv = float2((UV.x - 0.5) * scaleX + 0.5, UV.y);
-    // Twinkling stars behind the nuts
+    // 4K twinkling stars behind the nuts
     float2 st = float2(UV.x * aspect, UV.y) * 90.0;
     float2 id = floor(st);
     float h = frac(sin(dot(id, float2(127.1, 311.7))) * 43758.5453);
@@ -727,7 +741,8 @@ else if (m < 12.5)
     }
     if (tuv.x >= 0.0 && tuv.x <= 1.0 && tuv.y >= 0.0 && tuv.y <= 1.0)
     {
-        float3 nut = Texture2DSample(MainTex, MainTexSampler, tuv).rgb;
+        float2 pixUV = (floor(min(tuv, 0.99999) * float2(320.0, 400.0)) + 0.5) / float2(320.0, 400.0);
+        float3 nut = Texture2DSampleLevel(MainTex, MainTexSampler, pixUV, 0.0).rgb;
         float mask = smoothstep(0.02, 0.09, max(nut.r, max(nut.g, nut.b)));
         float glint = exp(-pow((UV.x - UV.y * 0.5 - frac(Time * 0.14) * 2.2 + 0.6) * 14.0, 2.0));
         col = lerp(col, nut * 1.15 + float3(0.45, 0.72, 1.1) * glint * 0.45, mask);

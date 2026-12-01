@@ -33,23 +33,24 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 BIN="$DIR/SecondRealityUE/Binaries/Linux/SecondRealityUE-Linux-Shipping"
 chmod +x "$BIN"
 HAS_MODE=0
+HAS_USERDIR=0
 for arg in "$@"; do
     case "$arg" in
         -Windowed|-Fullscreen|-WindowedFullscreen|-RenderOffScreen) HAS_MODE=1 ;;
+        -userdir=*|-UserDir=*) HAS_USERDIR=1 ;;
     esac
 done
+EXTRA=""
+if [ "$HAS_MODE" = "0" ]; then
+    EXTRA="$EXTRA -WindowedFullscreen"
+fi
+if [ "$HAS_USERDIR" = "0" ]; then
+    EXTRA="$EXTRA -userdir=$DIR/.user"
+fi
 if [ "${SR_DEBUG:-0}" = "1" ]; then
-    if [ "$HAS_MODE" = "0" ]; then
-        exec "$BIN" SecondRealityUE -WindowedFullscreen "$@"
-    else
-        exec "$BIN" SecondRealityUE "$@"
-    fi
+    exec "$BIN" SecondRealityUE $EXTRA "$@"
 else
-    if [ "$HAS_MODE" = "0" ]; then
-        exec "$BIN" SecondRealityUE -WindowedFullscreen "$@" >"$DIR/.run.log" 2>&1
-    else
-        exec "$BIN" SecondRealityUE "$@" >"$DIR/.run.log" 2>&1
-    fi
+    exec "$BIN" SecondRealityUE $EXTRA "$@" >"$DIR/.run.log" 2>&1
 fi
 EOF
 chmod 755 "$STAGE/.launch"

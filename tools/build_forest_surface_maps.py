@@ -61,32 +61,20 @@ def save_png_rgba16(path: str, rgba16: np.ndarray):
         f.write(chunk(b"IEND", b""))
 
 
-def build_forest_hills_4k():
+def build_forest_hills_native():
     """Extract authentic 1993 FOREST/HILLBACK.CLX (moonlit blue clouds + dark green oak trees)
-    and upscale to 2560x1920 via GPU Real-ESRGAN."""
-    print("Extracting authentic FOREST/HILLBACK.CLX (blue moonlit clouds + green trees)...")
+    at exact native 320x200 pixel-art resolution (no AI upscaling!)."""
+    print("Extracting authentic native 1993 FOREST/HILLBACK.CLX (320x200 pixel art)...")
     raw = open(os.path.join(FOREST_REF, "HILLBACK.CLX"), "rb").read()
     pal = np.frombuffer(raw[10:778], dtype=np.uint8).reshape(256, 3) * 4
     pix = np.frombuffer(raw[778 : 778 + 64000], dtype=np.uint8).reshape(200, 320)
     rgb = pal[pix]
 
-    tmp_in = "/tmp/forest_hillback_raw.png"
-    tmp_x4 = "/tmp/forest_hillback_x4.png"
-    Image.fromarray(rgb, mode="RGB").save(tmp_in)
-
-    if os.path.exists(ESRGAN_BIN):
-        subprocess.run(
-            [ESRGAN_BIN, "-i", tmp_in, "-o", tmp_x4, "-m", ESRGAN_MODELS, "-n", "realesrgan-x4plus-anime", "-s", "4"],
-            check=True,
-        )
-        hi = Image.open(tmp_x4).convert("RGB").resize((2560, 1920), Image.Resampling.LANCZOS)
-    else:
-        hi = Image.fromarray(rgb, mode="RGB").resize((2560, 1920), Image.Resampling.BICUBIC)
-
+    im = Image.fromarray(rgb, mode="RGB").convert("RGBA")
     hills_path = os.path.join(TEX_DIR, "forest_hills.png")
-    hi.save(hills_path, optimize=True)
-    print(f"Saved authentic 4K blue-cloud Forest background -> {hills_path} {hi.size}")
-    return hi
+    im.save(hills_path, optimize=True)
+    print(f"Saved authentic native 1993 Forest background -> {hills_path} {im.size}")
+    return im.convert("RGB")
 
 
 def build_forest_uv_map():
@@ -162,11 +150,12 @@ def build_forest_uv_map():
     u_fill = gaussian_blur_2d(u_fill, 2.0)
     v_fill = gaussian_blur_2d(v_fill, 2.0)
 
-    # Load 4K forest_hills.png to match dimensions and sharpen foreground leaf occlusion mask!
+    # Keep UV map at full 4K-friendly 2560x1920 so the high-res 4K curved text glides silky-smoothly
+    # across the hills while foreground oak-leaf occlusion aligns 1:1 with native 320x200 HILLBACK.CLX pixels!
+    W, H = 2560, 1920
     hills_path = os.path.join(TEX_DIR, "forest_hills.png")
-    hills_img = Image.open(hills_path).convert("RGB")
-    W, H = hills_img.size
-    print(f"Target 4K forest_hills.png dimensions: {W}x{H}")
+    hills_img = Image.open(hills_path).convert("RGB").resize((W, H), Image.Resampling.NEAREST)
+    print(f"Target 4K UV map dimensions: {W}x{H} (occluding against native 320x200 forest_hills.png)")
 
     # Upscale smooth U, V to target resolution with bicubic interpolation
     u_hi = np.array(Image.fromarray(u_fill, mode="F").resize((W, H), Image.Resampling.BICUBIC), dtype=np.float32)
@@ -174,27 +163,14 @@ def build_forest_uv_map():
     u_hi = np.clip(u_hi, 0.0, 1.0)
     v_hi = np.clip(v_hi, 0.0, 1.0)
 
-    # Upscale original POS surface mask, then refine foreground leaf silhouettes from 4K forest_hills.png!
+    # Exact 1:1 nearest-neighbor upscaled POS1..3 surface mask so every foreground 1993 oak-leaf pixel
+    # cleanly occludes the 4K scrolling text with zero halo or bleed!
     mask_lo = valid.astype(np.float32)
-    mask_dil_u8 = np.array(
-        Image.fromarray((mask_lo * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5)),
-        dtype=np.float32,
-    ) / 255.0
-    mask_dil = gaussian_blur_2d(mask_dil_u8, 1.4)
-    mask_base_hi = np.array(
-        Image.fromarray(gaussian_blur_2d(mask_lo, 1.2), mode="F").resize((W, H), Image.Resampling.BICUBIC),
+    refined_mask = np.array(
+        Image.fromarray(mask_lo, mode="F").resize((W, H), Image.Resampling.NEAREST),
         dtype=np.float32,
     )
-    mask_dil_hi = np.array(Image.fromarray(mask_dil, mode="F").resize((W, H), Image.Resampling.BICUBIC), dtype=np.float32)
-
     hills_np = np.array(hills_img, dtype=np.float32) / 255.0
-    r_c, g_c, b_c = hills_np[..., 0], hills_np[..., 1], hills_np[..., 2]
-    # Authentic HILLBACK.CLX has moonlit COBALT-BLUE clouds (B > G and B > 0.14) vs dark GREEN/BROWN oak leaves (G >= B or dark)!
-    cloud_blue = np.clip((b_c - 0.12) / 0.14, 0.0, 1.0) * np.clip(((b_c - g_c) - 0.03) / 0.08, 0.0, 1.0)
-
-    # Inside the smooth POS cloud corridor, carve crisp 4K foreground oak-leaf occlusion directly from blue-vs-green!
-    refined_mask = np.clip(mask_dil_hi * 1.15, 0.0, 1.0) * np.clip(mask_base_hi * 0.22 + cloud_blue * 0.96, 0.0, 1.0)
-    refined_mask = np.clip((refined_mask - 0.28) / 0.34, 0.0, 1.0)
 
     # Pack into 16-bit RGBA linear PNG (65,535 UV levels -> sub-pixel silky-smooth 4K curves with ZERO stairsteps!):
     #  R = U (16-bit), G = V (16-bit), B = crisp 4K leaf-occlusion surface mask (16-bit), A = 65535
@@ -282,7 +258,7 @@ def render_preview(u_hi, v_hi, mask, hills_np, text_strip):
 
 
 if __name__ == "__main__":
-    build_forest_hills_4k()
+    build_forest_hills_native()
     u_hi, v_hi, mask, hills_np = build_forest_uv_map()
     text_strip = build_forest_text_strip()
     render_preview(u_hi, v_hi, mask, hills_np, text_strip)

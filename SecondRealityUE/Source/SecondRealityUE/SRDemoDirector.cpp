@@ -222,24 +222,25 @@ void ASRDemoDirector::LoadAllAssets()
 		}
 	}
 
-	// Load all enhanced original artwork PNGs
-	struct FTexSpec { const TCHAR* Key; const TCHAR* RelPath; bool bWrap; };
+	// Load original 1993 pixel-art bitmaps with crisp nearest-neighbor filtering (bNearest=true),
+	// while keeping 4K environment/backdrop textures (water_bg, coman_sky) smoothly filtered!
+	struct FTexSpec { const TCHAR* Key; const TCHAR* RelPath; bool bWrap; bool bNearest; };
 	const FTexSpec Specs[] = {
-		{ TEXT("alku_horizon"), TEXT("Textures/alku_horizon.png"), true },
-		{ TEXT("beg_title"),    TEXT("Textures/beg_title.png"),    false },
-		{ TEXT("glenz_floor"),  TEXT("Textures/glenz_floor.png"),  false },
-		{ TEXT("forest_hills"), TEXT("Textures/forest_hills.png"), false },
-		{ TEXT("lens_face"),    TEXT("Textures/lens_face.png"),    true },
-		{ TEXT("water_bg"),     TEXT("Textures/water_bg.png"),     false },
-		{ TEXT("water_sword"),  TEXT("Textures/water_sword.png"),  false },
-		{ TEXT("coman_sky"),    TEXT("Textures/coman_sky.png"),    true },
-		{ TEXT("jplogo_ice"),   TEXT("Textures/jplogo_ice.png"),   false },
-		{ TEXT("end_nuts"),     TEXT("Textures/end_nuts.png"),     false },
-		{ TEXT("u2a_bg"),       TEXT("Textures/u2a_bg.png"),       false },
+		{ TEXT("alku_horizon"), TEXT("Textures/alku_horizon.png"), true,  true  },
+		{ TEXT("beg_title"),    TEXT("Textures/beg_title.png"),    false, true  },
+		{ TEXT("glenz_floor"),  TEXT("Textures/glenz_floor.png"),  false, false },
+		{ TEXT("forest_hills"), TEXT("Textures/forest_hills.png"), false, true  },
+		{ TEXT("lens_face"),    TEXT("Textures/lens_face.png"),    true,  true  },
+		{ TEXT("water_bg"),     TEXT("Textures/water_bg.png"),     false, false },
+		{ TEXT("water_sword"),  TEXT("Textures/water_sword.png"),  false, false },
+		{ TEXT("coman_sky"),    TEXT("Textures/coman_sky.png"),    true,  false },
+		{ TEXT("jplogo_ice"),   TEXT("Textures/jplogo_ice.png"),   false, true  },
+		{ TEXT("end_nuts"),     TEXT("Textures/end_nuts.png"),     false, true  },
+		{ TEXT("u2a_bg"),       TEXT("Textures/u2a_bg.png"),       false, true  },
 	};
 	for (const FTexSpec& S : Specs)
 	{
-		if (UTexture2D* Tex = FSRTextureLoader::LoadPNGTexture(S.RelPath, true, S.bWrap))
+		if (UTexture2D* Tex = FSRTextureLoader::LoadPNGTexture(S.RelPath, true, S.bWrap, S.bNearest))
 		{
 			Textures.Add(FName(S.Key), Tex);
 		}
@@ -263,12 +264,12 @@ void ASRDemoDirector::LoadAllAssets()
 		Textures.Add(FName(TEXT("water_sword_strip")), Tex);
 	}
 
-	// Load all 21 credit thumbnails
+	// Load all 21 credit thumbnails at native 1993 160x100 pixel-art resolution (TF_Nearest)
 	CreditTextures.SetNum(SRTimeline::NumCreditCards);
 	for (int32 i = 0; i < SRTimeline::NumCreditCards; ++i)
 	{
 		const FString Rel = FString::Printf(TEXT("Textures/credits/%s.png"), SRTimeline::CreditCards[i].PicName);
-		CreditTextures[i] = FSRTextureLoader::LoadPNGTexture(Rel, true, false);
+		CreditTextures[i] = FSRTextureLoader::LoadPNGTexture(Rel, true, false, true);
 	}
 
 	// Load authentic 1993 3D VISU scenes (U2A space fleet & U2E 57-object vector city)
@@ -1630,6 +1631,7 @@ void ASRDemoDirector::CaptureVerificationScreenshotIfRequested()
 		{ 527.5, TEXT("sr_13_u2e_city.png") },
 		{ 555.0, TEXT("sr_13b_u2e_fc_logo.png") },
 		{ 570.5, TEXT("sr_14_end_nuts.png") },
+		{ 595.0, TEXT("sr_15_credits.png") },
 	};
 	static constexpr int32 NumShots = UE_ARRAY_COUNT(Shots);
 
