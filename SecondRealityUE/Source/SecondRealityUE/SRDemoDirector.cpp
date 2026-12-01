@@ -188,9 +188,9 @@ void ASRDemoDirector::LoadAllAssets()
 		U2AMatDyn->SetScalarParameterValue(TEXT("EmissiveBoost"), 0.62f);
 
 		U2EMatDyn = UMaterialInstanceDynamic::Create(BaseMatLitPBR, this);
-		U2EMatDyn->SetScalarParameterValue(TEXT("Metallic"), 0.38f);
-		U2EMatDyn->SetScalarParameterValue(TEXT("Roughness"), 0.34f);
-		U2EMatDyn->SetScalarParameterValue(TEXT("EmissiveBoost"), 0.28f);
+		U2EMatDyn->SetScalarParameterValue(TEXT("Metallic"), 0.24f);
+		U2EMatDyn->SetScalarParameterValue(TEXT("Roughness"), 0.24f);
+		U2EMatDyn->SetScalarParameterValue(TEXT("EmissiveBoost"), 0.14f);
 
 		ComancheMatDyn = UMaterialInstanceDynamic::Create(BaseMatLitPBR, this);
 		ComancheMatDyn->SetScalarParameterValue(TEXT("Metallic"), 0.12f);
@@ -1507,13 +1507,16 @@ void ASRDemoDirector::UpdateScene_U2E(double LocalT, float Bass, float Mid)
 
 	if (ScreenFXMat)
 	{
+		// Authentic VISU/C/U2E.C background: vid_clear255() with pal[255]=(0,0,0) = pure solid black!
+		// Keeps the city roads between sidewalks jet-black with zero stars showing through, while
+		// preserving the bright white entry and exit flashes (applied after Fade in M_SR_ScreenFX).
 		const float EntryFlash = FMath::Clamp(1.0f - (float)(LocalT / 1.1), 0.0f, 1.0f);
 		const float ExitFlash = FMath::Clamp((float)((LocalT - 63.8) / 1.1), 0.0f, 1.0f);
 		ScreenFXMat->SetScalarParameterValue(TEXT("Mode"), 0.0f);
 		ScreenFXMat->SetScalarParameterValue(TEXT("Time"), (float)LocalT);
-		ScreenFXMat->SetScalarParameterValue(TEXT("Fade"), 1.0f);
+		ScreenFXMat->SetScalarParameterValue(TEXT("Fade"), 0.0f);
 		ScreenFXMat->SetScalarParameterValue(TEXT("Flash"), FMath::Max(EntryFlash * EntryFlash, ExitFlash * ExitFlash));
-		ScreenFXMat->SetVectorParameterValue(TEXT("ParamA"), FLinearColor(0.35f, Bass, 0.0f, 0.0f)); // twilight city sky tint
+		ScreenFXMat->SetVectorParameterValue(TEXT("ParamA"), FLinearColor(0.0f, 0.0f, 0.0f, 0.0f));
 	}
 }
 
@@ -1623,7 +1626,9 @@ void ASRDemoDirector::CaptureVerificationScreenshotIfRequested()
 		{ 392.0, TEXT("sr_10b_dots_mini.png") },
 		{ 430.5, TEXT("sr_11_water_sword.png") },
 		{ 460.5, TEXT("sr_12_comanche_3d.png") },
+		{ 482.0, TEXT("sr_12b_jplogo_ice.png") },
 		{ 527.5, TEXT("sr_13_u2e_city.png") },
+		{ 555.0, TEXT("sr_13b_u2e_fc_logo.png") },
 		{ 570.5, TEXT("sr_14_end_nuts.png") },
 	};
 	static constexpr int32 NumShots = UE_ARRAY_COUNT(Shots);

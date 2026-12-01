@@ -83,8 +83,9 @@ UTexture2D* FSRTextureLoader::LoadPNGTexture(const FString& RelativePathFromData
 		return nullptr;
 	}
 
+	const bool bGenMips = (bWrap || bSRGB) && Width > 1 && Height > 1;
 	Texture->SRGB = bSRGB;
-	Texture->Filter = bWrap ? TF_Trilinear : TF_Bilinear;
+	Texture->Filter = bGenMips ? TF_Trilinear : TF_Bilinear;
 	Texture->AddressX = bWrap ? TA_Wrap : TA_Clamp;
 	Texture->AddressY = bWrap ? TA_Wrap : TA_Clamp;
 	Texture->CompressionSettings = TC_VectorDisplacementmap;
@@ -98,9 +99,9 @@ UTexture2D* FSRTextureLoader::LoadPNGTexture(const FString& RelativePathFromData
 			PlatformData->Mips[0].BulkData.Unlock();
 		}
 
-		// Generate full box-filtered mipmap chain for tiled/wrapped textures (e.g. Rotozoomer lens_face!)
-		// so zooming far out while rotating stays razor-sharp with zero aliasing or moire shimmer.
-		if (bWrap && Width > 1 && Height > 1)
+		// Generate full box-filtered mipmap chain for all 8-bit artwork & wrapped textures
+		// (Rotozoomer lens_face, JPLogo jelly drop, etc.) for zero shimmer/blur artifacts!
+		if (bGenMips)
 		{
 			TArray<uint8> PrevLevel = RawBGRA;
 			int32 PrevW = Width;

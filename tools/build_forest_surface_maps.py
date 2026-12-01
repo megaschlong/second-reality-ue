@@ -61,6 +61,34 @@ def save_png_rgba16(path: str, rgba16: np.ndarray):
         f.write(chunk(b"IEND", b""))
 
 
+def build_forest_hills_4k():
+    """Extract authentic 1993 FOREST/HILLBACK.CLX (moonlit blue clouds + dark green oak trees)
+    and upscale to 2560x1920 via GPU Real-ESRGAN."""
+    print("Extracting authentic FOREST/HILLBACK.CLX (blue moonlit clouds + green trees)...")
+    raw = open(os.path.join(FOREST_REF, "HILLBACK.CLX"), "rb").read()
+    pal = np.frombuffer(raw[10:778], dtype=np.uint8).reshape(256, 3) * 4
+    pix = np.frombuffer(raw[778 : 778 + 64000], dtype=np.uint8).reshape(200, 320)
+    rgb = pal[pix]
+
+    tmp_in = "/tmp/forest_hillback_raw.png"
+    tmp_x4 = "/tmp/forest_hillback_x4.png"
+    Image.fromarray(rgb, mode="RGB").save(tmp_in)
+
+    if os.path.exists(ESRGAN_BIN):
+        subprocess.run(
+            [ESRGAN_BIN, "-i", tmp_in, "-o", tmp_x4, "-m", ESRGAN_MODELS, "-n", "realesrgan-x4plus-anime", "-s", "4"],
+            check=True,
+        )
+        hi = Image.open(tmp_x4).convert("RGB").resize((2560, 1920), Image.Resampling.LANCZOS)
+    else:
+        hi = Image.fromarray(rgb, mode="RGB").resize((2560, 1920), Image.Resampling.BICUBIC)
+
+    hills_path = os.path.join(TEX_DIR, "forest_hills.png")
+    hi.save(hills_path, optimize=True)
+    print(f"Saved authentic 4K blue-cloud Forest background -> {hills_path} {hi.size}")
+    return hi
+
+
 def build_forest_uv_map():
     print("Decoding POS1.DAT, POS2.DAT, POS3.DAT (320x200 raytraced UV tables)...")
     u_sum = np.zeros((200, 320), dtype=np.float64)
@@ -161,10 +189,11 @@ def build_forest_uv_map():
 
     hills_np = np.array(hills_img, dtype=np.float32) / 255.0
     r_c, g_c, b_c = hills_np[..., 0], hills_np[..., 1], hills_np[..., 2]
-    hill_glow = np.clip((g_c - 0.21) / 0.13, 0.0, 1.0) * np.clip(((g_c - b_c) - 0.14) / 0.11, 0.0, 1.0)
+    # Authentic HILLBACK.CLX has moonlit COBALT-BLUE clouds (B > G and B > 0.14) vs dark GREEN/BROWN oak leaves (G >= B or dark)!
+    cloud_blue = np.clip((b_c - 0.12) / 0.14, 0.0, 1.0) * np.clip(((b_c - g_c) - 0.03) / 0.08, 0.0, 1.0)
 
-    # Combine: inside the smooth POS hill corridor, carve crisp 4K foreground oak-leaf occlusion directly from forest_hills.png!
-    refined_mask = np.clip(mask_dil_hi * 1.15, 0.0, 1.0) * np.clip(mask_base_hi * 0.25 + hill_glow * 0.95, 0.0, 1.0)
+    # Inside the smooth POS cloud corridor, carve crisp 4K foreground oak-leaf occlusion directly from blue-vs-green!
+    refined_mask = np.clip(mask_dil_hi * 1.15, 0.0, 1.0) * np.clip(mask_base_hi * 0.22 + cloud_blue * 0.96, 0.0, 1.0)
     refined_mask = np.clip((refined_mask - 0.28) / 0.34, 0.0, 1.0)
 
     # Pack into 16-bit RGBA linear PNG (65,535 UV levels -> sub-pixel silky-smooth 4K curves with ZERO stairsteps!):
@@ -242,16 +271,18 @@ def render_preview(u_hi, v_hi, mask, hills_np, text_strip):
     iy = np.clip((tv * (th - 1)).astype(np.int32), 0, th - 1)
     ink = text_strip[iy, ix] * mask
 
-    hill_lum = hills_np[..., 0] * 0.25 + hills_np[..., 1] * 0.65 + hills_np[..., 2] * 0.10
-    lum_f = np.clip(hill_lum * 1.55, 0.0, 1.0)[..., None]
-    # Shade mapped text with hill/cloud lighting so dappled shadows & highlights remain visible across the letters!
-    comp = np.clip(hills_np * (1.0 + ink[..., None] * 0.72) + np.array([0.28, 0.46, 0.14]) * ink[..., None] * (0.35 + lum_f * 0.95), 0.0, 1.0)
+    # Exact HILLBACK.CLX +128 palette shift: moonlit blue clouds -> luminous lavender-silver/amethyst text!
+    cloud_lum = np.clip(hills_np[..., 2] * 1.15 + hills_np[..., 1] * 0.35, 0.0, 1.0)[..., None]
+    lum_p = np.power(cloud_lum, 0.85)
+    text_col = (1.0 - lum_p) * np.array([0.14, 0.10, 0.20]) + lum_p * np.array([0.88, 0.76, 0.96])
+    comp = np.clip(hills_np * (1.0 - ink[..., None]) + text_col * ink[..., None], 0.0, 1.0)
     out = "/tmp/forest_mapped_preview.png"
     Image.fromarray((comp * 255).astype(np.uint8)).resize((1280, 800), Image.Resampling.LANCZOS).save(out)
     print(f"Saved preview composite -> {out}")
 
 
 if __name__ == "__main__":
+    build_forest_hills_4k()
     u_hi, v_hi, mask, hills_np = build_forest_uv_map()
     text_strip = build_forest_text_strip()
     render_preview(u_hi, v_hi, mask, hills_np, text_strip)

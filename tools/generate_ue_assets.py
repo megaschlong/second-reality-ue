@@ -568,7 +568,8 @@ else if (m < 5.5)
 }
 else if (m < 6.5)
 {
-    // MODE 6: FOREST - Emerald Raytraced Hills/Clouds + 4K Surface-Mapped Scroller (POS1..3.DAT UV map!)
+    // MODE 6: FOREST - Authentic HILLBACK.CLX Moonlit Cobalt-Blue Clouds + Dark Green Oak Trees
+    // with 4K Surface-Mapped Lavender-Silver Scroller (POS1..3.DAT UV map + +128 palette shift)!
     float3 bg = Texture2DSample(MainTex, MainTexSampler, UV).rgb;
     float3 uvMask = Texture2DSample(AuxTex, AuxTexSampler, UV).rgb;
     float surfMask = smoothstep(0.25, 0.65, uvMask.b);
@@ -577,11 +578,11 @@ else if (m < 6.5)
     float textV = saturate(uvMask.g);
     float ink = Texture2DSample(AuxTex2, AuxTex2Sampler, float2(textU, textV)).r * surfMask;
 
-    // Shade mapped text with underlying hill/cloud lighting so dappled shadows remain visible
-    // and the text passes cleanly BEHIND the dark foreground tree branches & leaves!
-    float hillLum = dot(bg, float3(0.25, 0.65, 0.10));
-    float lumF = saturate(hillLum * 1.85);
-    col = bg * (1.04 + ink * 0.72) + float3(0.24, 0.44, 0.12) * ink * (0.35 + lumF * 1.15) * (1.0 + Bass * 0.18);
+    // Exact HILLBACK.CLX +128 palette shift: moonlit blue clouds -> luminous lavender-silver / dusty-amethyst text,
+    // preserving cloud lighting contours and occluded cleanly behind foreground oak branches & leaves!
+    float cloudLum = saturate(bg.b * 1.45 + bg.g * 0.45);
+    float3 textCol = lerp(float3(0.045, 0.025, 0.085), float3(0.76, 0.56, 0.90), pow(cloudLum, 0.85));
+    col = lerp(bg, textCol * (1.06 + Bass * 0.14), ink);
 }
 else if (m < 7.5)
 {

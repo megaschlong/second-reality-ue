@@ -142,7 +142,35 @@ bool FSR3DSceneData::LoadFromFile(const FString& RelativePathFromData, float Wor
 		RawCols.SetNumUninitialized(NumTris * 4);
 		if (NumTris > 0 && !ReadBytes(RawCols.GetData(), NumTris * 4)) return false;
 
-		// Build unshared flat-faceted triangles so every polygon keeps crisp 1993 bevel/face color + normal
+		// Precompute smooth area-weighted vertex normals for Gouraud-shaded polygons (VISU flag 0x10 = F_GOURAUD)
+		// such as the U2E Future Crew 3D logo, flythrough spaceship (s01), trees, and U2A space fleet!
+		TArray<FVector> SmoothNormals;
+		SmoothNormals.Init(FVector::ZeroVector, NumVerts);
+		for (uint32 t = 0; t < NumTris; ++t)
+		{
+			const uint8 Flags = RawCols[t * 4 + 3];
+			if ((Flags & 16) == 0) continue;
+
+			const uint32 I0 = RawTris[t * 3 + 0];
+			const uint32 I1 = RawTris[t * 3 + 1];
+			const uint32 I2 = RawTris[t * 3 + 2];
+			if (I0 >= NumVerts || I1 >= NumVerts || I2 >= NumVerts) continue;
+
+			const FVector V0 = VisuToUE(RawVerts[I0].X, RawVerts[I0].Y, RawVerts[I0].Z, WorldScale);
+			const FVector V1 = VisuToUE(RawVerts[I1].X, RawVerts[I1].Y, RawVerts[I1].Z, WorldScale);
+			const FVector V2 = VisuToUE(RawVerts[I2].X, RawVerts[I2].Y, RawVerts[I2].Z, WorldScale);
+			// Area-weighted normal (matching left-handed UE5 winding V0, V2, V1)
+			const FVector AreaN = FVector::CrossProduct(V2 - V0, V1 - V0);
+			SmoothNormals[I0] += AreaN;
+			SmoothNormals[I1] += AreaN;
+			SmoothNormals[I2] += AreaN;
+		}
+		for (uint32 v = 0; v < NumVerts; ++v)
+		{
+			SmoothNormals[v] = SmoothNormals[v].GetSafeNormal();
+		}
+
+		// Build triangles: flat face normal for flat buildings/platforms, smooth vertex normals for F_GOURAUD meshes!
 		FSR3DObjectMesh Mesh;
 		Mesh.ObjId = ObjId;
 		Mesh.Vertices.Reserve(NumTris * 3);
@@ -163,7 +191,12 @@ bool FSR3DSceneData::LoadFromFile(const FString& RelativePathFromData, float Wor
 			const FVector V2 = VisuToUE(RawVerts[I2].X, RawVerts[I2].Y, RawVerts[I2].Z, WorldScale);
 
 			// Reverse winding for left-handed UE5
-			const FVector N = FVector::CrossProduct(V2 - V0, V1 - V0).GetSafeNormal();
+			const FVector FlatN = FVector::CrossProduct(V2 - V0, V1 - V0).GetSafeNormal();
+			const bool bGouraud = (RawCols[t * 4 + 3] & 16) != 0;
+			const FVector N0 = (bGouraud && !SmoothNormals[I0].IsNearlyZero()) ? SmoothNormals[I0] : FlatN;
+			const FVector N2 = (bGouraud && !SmoothNormals[I2].IsNearlyZero()) ? SmoothNormals[I2] : FlatN;
+			const FVector N1 = (bGouraud && !SmoothNormals[I1].IsNearlyZero()) ? SmoothNormals[I1] : FlatN;
+
 			const uint8 R = RawCols[t * 4 + 0];
 			const uint8 G = RawCols[t * 4 + 1];
 			const uint8 B = RawCols[t * 4 + 2];
@@ -181,9 +214,9 @@ bool FSR3DSceneData::LoadFromFile(const FString& RelativePathFromData, float Wor
 			Mesh.Triangles.Add(Base + 0);
 			Mesh.Triangles.Add(Base + 1);
 			Mesh.Triangles.Add(Base + 2);
-			Mesh.Normals.Add(N);
-			Mesh.Normals.Add(N);
-			Mesh.Normals.Add(N);
+			Mesh.Normals.Add(N0);
+			Mesh.Normals.Add(N2);
+			Mesh.Normals.Add(N1);
 			Mesh.UVs.Add(FVector2D(0.0f, 0.0f));
 			Mesh.UVs.Add(FVector2D(1.0f, 0.0f));
 			Mesh.UVs.Add(FVector2D(0.5f, 1.0f));

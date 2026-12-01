@@ -256,7 +256,7 @@ def export_visu_scene(scene_name, out_path):
             # Brighten dark VGA palette slightly while keeping original color hue
             for k in range(1, len(vidx) - 1):
                 tris.append((vidx[0], vidx[k], vidx[k+1]))
-                tri_cols.append((r, g, b, col))
+                tri_cols.append((r, g, b, flags))
         objects.append((c_idx, name, verts, tris, tri_cols))
 
     # Decode animation stream from .0AA -> .0AB (etc.)
