@@ -937,15 +937,24 @@ void ASRDemoDirector::UpdateScene_Glenz(double LocalT, float Bass, float Mid)
 		ScreenFXMat->SetVectorParameterValue(TEXT("ParamA"), FLinearColor(0.05f, 0.0f, 0.0f, 0.0f));
 	}
 
-	// Authentic GLENZ/MAIN.C dropping chessboard: falls from top with full checkerboard perspective visible,
-	// bounces off the bottom edge with restitution 2/3 (~4-5 crisp damped bounces), and settles dead-flat at Z=0 flush on screen bottom!
-	const float FloorZ = EvalDampedFloorBounceZ((float)LocalT, 560.0f, 1550.0f, 0.667f);
-	const float FloorPitch = FMath::RadiansToDegrees(FMath::Atan2(FloorZ, 875.0f));
+	// Authentic GLENZ/MAIN.C dropping chessboard:
+	//  - Back edge (X = +480) drops consistently & smoothly down to the horizon (Z = 0)
+	//  - Front edge (X = -410) drops and bounces 5-6 lively times off the bottom edge of the screen (restitution 0.70)
+	//  - Both settle dead-flat at Z = 0 with the front edge flush across the entire bottom edge!
+	const float FloorT = (float)LocalT;
+	const float ZFront = EvalDampedFloorBounceZ(FloorT, 185.0f, 760.0f, 0.70f);
+	const float BackDropFrac = FMath::Clamp(1.0f - FloorT / 1.45f, 0.0f, 1.0f);
+	const float ZBack = 250.0f * FMath::Pow(BackDropFrac, 1.55f) + ZFront * 0.06f;
+
+	const float FloorCenterZ = 0.5f * (ZFront + ZBack);
+	const float FloorPitchRad = FMath::Atan2(ZBack - ZFront, 890.0f);
+	const float FloorPitchDeg = FMath::RadiansToDegrees(FloorPitchRad);
+	const float ScaleX = 1.0f / FMath::Max(0.5f, FMath::Cos(FloorPitchRad));
 	const float FadeOut = FMath::Clamp((float)((44.54 - LocalT) / 1.2), 0.0f, 1.0f);
 
-	// Front edge of GlenzFloorMesh (HalfD=445) at X = 35 - 445 = -410 sits 100% flush across the entire bottom edge!
-	GlenzFloorMesh->SetWorldLocationAndRotation(FVector(35.0f, 0.0f, FloorZ), FRotator(FloorPitch, 0.0f, 0.0f));
-	GlenzFloorMesh->SetWorldScale3D(FVector(1.0f, 1.0f, 1.0f));
+	// Front edge (HalfD=445) at X = 35 - 445 = -410 sits 100% flush across the entire bottom edge when settled!
+	GlenzFloorMesh->SetWorldLocationAndRotation(FVector(35.0f, 0.0f, FloorCenterZ), FRotator(FloorPitchDeg, 0.0f, 0.0f));
+	GlenzFloorMesh->SetWorldScale3D(FVector(ScaleX, 1.0f, 1.0f));
 	GlenzFloorMesh->SetVisibility(true);
 	if (GlenzFloorMat)
 	{
@@ -1142,8 +1151,11 @@ void ASRDemoDirector::UpdateScene_Forest(double LocalT, float Bass, float Mid)
 
 	if (!ScreenFXMat) return;
 	const float Fade = FMath::Min(FMath::Clamp((float)(LocalT / 1.2), 0.0f, 1.0f), FMath::Clamp((float)((29.53 - LocalT) / 1.2), 0.0f, 1.0f));
-	// Smooth graceful scroll matching original FOREST/READ2.PAS speed across the 900px padded strip
-	const float ScrollOff = FMath::Fmod((float)(0.04 + LocalT * 0.036), 1.0f);
+	// Authentic FOREST/READ2.PAS pause: hills fade in cleanly with no text for the first 3.5s,
+	// then "ANOTHER WAY TO SCROLL" emerges smoothly from the upper-right crest and glides down the hills!
+	// At ScrollOff = 0.76, the visible window wraps purely across the blank [0.76..1.00) U [0.00..0.023] region.
+	const double ScrollT = FMath::Max(0.0, LocalT - 3.5);
+	const float ScrollOff = FMath::Fmod((float)(0.76 + ScrollT * 0.038), 1.0f);
 	ScreenFXMat->SetScalarParameterValue(TEXT("Mode"), 6.0f);
 	ScreenFXMat->SetScalarParameterValue(TEXT("Time"), (float)LocalT);
 	ScreenFXMat->SetScalarParameterValue(TEXT("Fade"), Fade);
@@ -1589,13 +1601,14 @@ void ASRDemoDirector::CaptureVerificationScreenshotIfRequested()
 		{ 104.75, TEXT("sr_03a_pam_distant.png") },
 		{ 105.65, TEXT("sr_03b_pam_approaching.png") },
 		{ 110.5, TEXT("sr_04_beg_title.png") },
-		{ 118.0, TEXT("sr_05a_glenz_bounce.png") },
+		{ 117.7, TEXT("sr_05a_glenz_bounce.png") },
 		{ 140.5, TEXT("sr_05_glenz_crystals.png") },
 		{ 167.5, TEXT("sr_06_tunneli_dots.png") },
 		{ 184.5, TEXT("sr_07a_techno_circles.png") },
 		{ 200.5, TEXT("sr_07b_techno_flower.png") },
 		{ 222.0, TEXT("sr_07c_panic_color.png") },
-		{ 244.5, TEXT("sr_07d_forest_mapped.png") },
+		{ 238.5, TEXT("sr_07d0_forest_pause.png") },
+		{ 251.5, TEXT("sr_07d_forest_mapped.png") },
 		{ 271.0, TEXT("sr_08_lens_crystal.png") },
 		{ 327.5, TEXT("sr_09_plasma_4k.png") },
 		{ 364.5, TEXT("sr_10_plasma_cube.png") },
