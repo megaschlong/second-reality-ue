@@ -17,7 +17,7 @@ public:
 	virtual void DrawHUD() override;
 
 private:
-	void DrawCenteredGlowingText(const FString& Text, float CenterX, float CenterY, float Scale, FLinearColor Color, FLinearColor GlowColor, float Alpha);
+	void DrawCrispCenteredText(const FString& Text, float CenterX, float CenterY, int32 PixelSize, bool bBold, FLinearColor Color, float Alpha);
 	void DrawAlkuTitles(ASRDemoDirector* Dir, double LocalT, float W, float H);
 	void DrawForestScroller(ASRDemoDirector* Dir, double LocalT, float W, float H);
 	void DrawCreditsCards(ASRDemoDirector* Dir, double LocalT, float W, float H);

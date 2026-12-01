@@ -73,32 +73,37 @@ EAL.save_asset("/Game/Materials/M_SR_LitPBR")
 
 
 # ---------------------------------------------------------------------------
-# 2. M_SR_GlenzCrystal (Translucent Faceted Fresnel Crystal Vectors!)
+# 2. M_SR_GlenzCrystal (Additive Semi-Transparent Richly Colored Glenz Vectors!)
 # ---------------------------------------------------------------------------
 print("Creating M_SR_GlenzCrystal...")
 m_glenz = create_or_open_material("M_SR_GlenzCrystal")
-m_glenz.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+m_glenz.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
 m_glenz.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
 m_glenz.set_editor_property("two_sided", True)
 
-g_vc = MEL.create_material_expression(m_glenz, unreal.MaterialExpressionVertexColor, -700, -150)
-g_tint = make_vector_param(m_glenz, "TintColor", (0.35, 0.78, 1.0, 1.0), -700, 50)
-g_em = make_scalar_param(m_glenz, "EmissiveBoost", 1.35, -700, 250)
-g_fres = MEL.create_material_expression(m_glenz, unreal.MaterialExpressionFresnel, -700, 420)
-g_fres.set_editor_property("exponent", 2.2)
-g_fres.set_editor_property("base_reflect_fraction", 0.14)
+g_vc = MEL.create_material_expression(m_glenz, unreal.MaterialExpressionVertexColor, -700, -180)
+g_tint = make_vector_param(m_glenz, "TintColor", (1.0, 1.0, 1.0, 1.0), -700, 0)
+g_em = make_scalar_param(m_glenz, "EmissiveBoost", 0.58, -700, 180)
+g_fres = MEL.create_material_expression(m_glenz, unreal.MaterialExpressionFresnel, -700, 320)
+g_fres.set_editor_property("exponent", 2.4)
+g_fres.set_editor_property("base_reflect_fraction", 0.08)
+g_nrm = MEL.create_material_expression(m_glenz, unreal.MaterialExpressionPixelNormalWS, -700, 480)
 
-g_custom = MEL.create_material_expression(m_glenz, unreal.MaterialExpressionCustom, -300, 0)
-g_custom.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT4)
+g_custom = MEL.create_material_expression(m_glenz, unreal.MaterialExpressionCustom, -300, 40)
+g_custom.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
 g_custom.set_editor_property("code", """
-float3 col = lerp(VC, Tint.rgb, 0.22);
-float3 rim = lerp(col, float3(0.92, 0.97, 1.0), saturate(Fres * 0.65));
-float3 emis = rim * (0.42 + Fres * 0.78) * Boost;
-float op = saturate(0.56 + Fres * 0.36);
-return float4(emis, op);
+// Crisp per-facet directional shading + saturated glass rim so front & back faces of both shapes
+// stay deeply jewel-colored, semi-transparent, and ADD cleanly into electric violet/cyan/orchid when overlapping!
+float3 n = normalize(Nrm);
+float ndl1 = abs(dot(n, normalize(float3(-0.45, -0.35, 0.82))));
+float ndl2 = abs(dot(n, normalize(float3( 0.55,  0.48, 0.68))));
+float facetShade = 0.16 + 0.68 * pow(ndl1, 1.55) + 0.22 * pow(ndl2, 2.2);
+float3 richCol = pow(saturate(VC * Tint.rgb), 1.35);
+float3 rim = richCol * pow(saturate(Fres), 2.2) * 0.72;
+return (richCol * facetShade + rim) * Boost;
 """)
 g_inputs = []
-for nm in ("VC", "Tint", "Boost", "Fres"):
+for nm in ("VC", "Tint", "Boost", "Fres", "Nrm"):
     inp = unreal.CustomInput()
     inp.set_editor_property("input_name", nm)
     g_inputs.append(inp)
@@ -108,23 +113,9 @@ MEL.connect_material_expressions(g_vc, "", g_custom, "VC")
 MEL.connect_material_expressions(g_tint, "", g_custom, "Tint")
 MEL.connect_material_expressions(g_em, "", g_custom, "Boost")
 MEL.connect_material_expressions(g_fres, "", g_custom, "Fres")
+MEL.connect_material_expressions(g_nrm, "", g_custom, "Nrm")
 
-g_mask_rgb = MEL.create_material_expression(m_glenz, unreal.MaterialExpressionComponentMask, -80, -40)
-g_mask_rgb.set_editor_property("r", True)
-g_mask_rgb.set_editor_property("g", True)
-g_mask_rgb.set_editor_property("b", True)
-g_mask_rgb.set_editor_property("a", False)
-MEL.connect_material_expressions(g_custom, "", g_mask_rgb, "")
-
-g_mask_a = MEL.create_material_expression(m_glenz, unreal.MaterialExpressionComponentMask, -80, 100)
-g_mask_a.set_editor_property("r", False)
-g_mask_a.set_editor_property("g", False)
-g_mask_a.set_editor_property("b", False)
-g_mask_a.set_editor_property("a", True)
-MEL.connect_material_expressions(g_custom, "", g_mask_a, "")
-
-MEL.connect_material_property(g_mask_rgb, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-MEL.connect_material_property(g_mask_a, "", unreal.MaterialProperty.MP_OPACITY)
+MEL.connect_material_property(g_custom, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
 
 MEL.recompile_material(m_glenz)
 EAL.save_asset("/Game/Materials/M_SR_GlenzCrystal")
@@ -701,14 +692,14 @@ else
     float2 tiles = floor(UV * float2(10.0, 8.0));
     float chk = fmod(tiles.x + tiles.y, 2.0);
     float brushed = 0.88 + 0.12 * sin((UV.x * 160.0 + UV.y * 160.0) + sin(UV.y * 40.0));
-    float3 darkTile  = float3(0.16, 0.10, 0.24) * brushed;
-    float3 lightTile = float3(0.38, 0.26, 0.52) * brushed;
-    col = lerp(darkTile, lightTile, chk) * (1.05 + Bass * 0.28);
-    // Metallic bevel border around floor slab
+    float3 darkTile  = float3(0.055, 0.032, 0.115) * brushed;
+    float3 lightTile = float3(0.185, 0.115, 0.315) * brushed;
+    col = lerp(darkTile, lightTile, chk) * (1.02 + Bass * 0.22);
+    // Crisp metallic bevel border around floor slab (keep bottom front edge full-bright flush to screen!)
     float2 bdist = min(UV, 1.0 - UV);
-    float rimLine = 1.0 - smoothstep(0.012, 0.028, min(bdist.x, bdist.y));
-    col = lerp(col, float3(0.45, 0.36, 0.68), rimLine * 0.75);
-    float edgeFade = smoothstep(0.0, 0.015, bdist.x) * smoothstep(0.0, 0.015, bdist.y);
+    float rimLine = 1.0 - smoothstep(0.010, 0.024, min(bdist.x, UV.y));
+    col = lerp(col, float3(0.36, 0.26, 0.58), rimLine * 0.72);
+    float edgeFade = smoothstep(0.0, 0.012, bdist.x) * smoothstep(0.0, 0.012, UV.y);
     col *= edgeFade;
 }
 

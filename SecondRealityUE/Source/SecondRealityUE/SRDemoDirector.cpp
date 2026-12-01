@@ -194,12 +194,12 @@ void ASRDemoDirector::LoadAllAssets()
 	if (BaseMatGlenz)
 	{
 		GlenzMatA = UMaterialInstanceDynamic::Create(BaseMatGlenz, this);
-		GlenzMatA->SetVectorParameterValue(TEXT("TintColor"), FLinearColor(0.32f, 0.78f, 1.0f, 1.0f));
-		GlenzMatA->SetScalarParameterValue(TEXT("EmissiveBoost"), 1.35f);
+		GlenzMatA->SetVectorParameterValue(TEXT("TintColor"), FLinearColor(1.0f, 1.0f, 1.0f, 1.0f));
+		GlenzMatA->SetScalarParameterValue(TEXT("EmissiveBoost"), 0.56f);
 
 		GlenzMatB = UMaterialInstanceDynamic::Create(BaseMatGlenz, this);
-		GlenzMatB->SetVectorParameterValue(TEXT("TintColor"), FLinearColor(1.0f, 0.38f, 0.85f, 1.0f));
-		GlenzMatB->SetScalarParameterValue(TEXT("EmissiveBoost"), 1.35f);
+		GlenzMatB->SetVectorParameterValue(TEXT("TintColor"), FLinearColor(1.0f, 1.0f, 1.0f, 1.0f));
+		GlenzMatB->SetScalarParameterValue(TEXT("EmissiveBoost"), 0.56f);
 	}
 	if (BaseMatPlasmaCube)
 	{
@@ -278,17 +278,17 @@ void ASRDemoDirector::BuildStatic3DMeshes()
 		}
 	}
 
-	// 2. Glenz 3D Crystals + 3D Checkerboard Floor
-	BuildGlenzPolyhedron(GlenzCrystalA, 155.0f, false);
+	// 2. Glenz 3D Crystals + 3D Checkerboard Floor (sized so front edge rests 100% flush on bottom of 4K screen!)
+	BuildGlenzPolyhedron(GlenzCrystalA, 108.0f, false);
 	if (GlenzMatA) GlenzCrystalA->SetMaterial(0, GlenzMatA);
 
-	BuildGlenzPolyhedron(GlenzCrystalB, 118.0f, true);
+	BuildGlenzPolyhedron(GlenzCrystalB, 92.0f, true);
 	if (GlenzMatB) GlenzCrystalB->SetMaterial(0, GlenzMatB);
 
 	{
-		// Floor quad in XY plane at Z = 0
-		const float HalfW = 460.0f;
-		const float HalfD = 420.0f;
+		// Floor quad in XY plane at Z = 0, centered at X=35 with HalfD=445 -> front edge X=-410 sits dead-flush across entire screen bottom!
+		const float HalfW = 640.0f;
+		const float HalfD = 445.0f;
 		TArray<FVector> V = {
 			FVector( HalfD, -HalfW, 0.0f),
 			FVector( HalfD,  HalfW, 0.0f),
@@ -395,8 +395,11 @@ void ASRDemoDirector::BuildGlenzPolyhedron(UProceduralMeshComponent* Comp, float
 	TArray<FVector2D> UVs;
 	TArray<FColor> Cols;
 
-	const FColor ColPrimary   = bVariantB ? FColor(255, 70, 210, 255) : FColor(45, 165, 255, 255);
-	const FColor ColSecondary = FColor(240, 248, 255, 255);
+	// Deeply saturated, pure jewel-toned alternating facets for authentic additive semi-transparent Glenz summation:
+	//  - Shape A: Pure Electric Cobalt Blue + Pure Deep Cyan (zero red -> stays rich & jewel-like!)
+	//  - Shape B: Pure Vivid Ruby-Crimson + Fiery Amber-Gold (minimal blue -> sums with Shape A to electric violet/orchid!)
+	const FColor ColPrimary   = bVariantB ? FColor(255,  10,  85, 255) : FColor(  5,  72, 255, 255);
+	const FColor ColSecondary = bVariantB ? FColor(255, 118,   0, 255) : FColor(  0, 205, 255, 255);
 
 	// Subdivide each icosahedron face into 3 faceted pyramid triangles (60 crisp crystal facets!)
 	const float SpikeMul = bVariantB ? 1.18f : 1.12f;
@@ -849,15 +852,45 @@ void ASRDemoDirector::UpdateScene_BegLogo(double LocalT, float Bass, float Mid)
 	}
 }
 
+static float EvalDampedFloorBounceZ(float T, float StartHeight, float Gravity, float Restitution)
+{
+	// Analytical damped-gravity bounce matching GLENZ/MAIN.C (ya++; yy+=ya; if hit: ya = -ya*2/3)
+	if (T <= 0.0f) return StartHeight;
+	const float TFirst = FMath::Sqrt(2.0f * StartHeight / Gravity);
+	if (T < TFirst)
+	{
+		return StartHeight - 0.5f * Gravity * T * T;
+	}
+
+	float Elapsed = TFirst;
+	float V = Gravity * TFirst * Restitution;
+	for (int32 Bounce = 0; Bounce < 7; ++Bounce)
+	{
+		const float BounceDur = 2.0f * V / Gravity;
+		if (BounceDur < 0.04f)
+		{
+			return 0.0f;
+		}
+		if (T < Elapsed + BounceDur)
+		{
+			const float dt = T - Elapsed;
+			return FMath::Max(0.0f, V * dt - 0.5f * Gravity * dt * dt);
+		}
+		Elapsed += BounceDur;
+		V *= Restitution;
+	}
+	return 0.0f;
+}
+
 void ASRDemoDirector::UpdateScene_Glenz(double LocalT, float Bass, float Mid)
 {
-	// 114.00s .. 158.54s (44.54s) — Beat drop at LocalT = 7.62s!
-	const float Fov = 58.0f;
-	const float CamYaw = FMath::Sin((float)LocalT * 0.25f) * 8.0f;
-	DemoCamera->SetWorldLocationAndRotation(FVector(-860.0f, FMath::Sin((float)LocalT * 0.35f) * 65.0f, 275.0f), FRotator(-15.5f, CamYaw, 0.0f));
+	// 116.50s .. 161.04s (44.54s) — Beat drop at LocalT = 7.62s!
+	// Dead-level camera so the chessboard rests 100% horizontal & FLUSH touching the bottom edge of the 16:9 4K screen!
+	const float Fov = 60.0f;
+	DemoCamera->SetWorldLocationAndRotation(FVector(-840.0f, 0.0f, 280.0f), FRotator(-13.4f, 0.0f, 0.0f));
 	DemoCamera->SetFieldOfView(Fov);
 
-	// Subtle starfield backdrop behind the 3D Glenz stage
+	// Deep space starfield backdrop behind the 3D Glenz stage
 	PositionScreenBackdrop(12000.0f, Fov);
 	if (ScreenFXMat)
 	{
@@ -866,14 +899,17 @@ void ASRDemoDirector::UpdateScene_Glenz(double LocalT, float Bass, float Mid)
 		ScreenFXMat->SetScalarParameterValue(TEXT("Time"), (float)LocalT);
 		ScreenFXMat->SetScalarParameterValue(TEXT("Fade"), FadeOut);
 		ScreenFXMat->SetScalarParameterValue(TEXT("Flash"), 0.0f);
+		ScreenFXMat->SetVectorParameterValue(TEXT("ParamA"), FLinearColor(0.05f, 0.0f, 0.0f, 0.0f));
 	}
 
-	// Checkerboard floor drops in cleanly during 0..7.62s and bounces subtly on impact!
-	const float FloorDrop = FMath::Clamp((float)(LocalT / 2.2), 0.0f, 1.0f);
-	const float FloorZ = (1.0f - FMath::InterpEaseOut(0.0f, 1.0f, FloorDrop, 2.5f)) * 520.0f;
+	// Authentic GLENZ/MAIN.C dropping chessboard: falls from top with full checkerboard perspective visible,
+	// bounces off the bottom edge with restitution 2/3 (~4-5 crisp damped bounces), and settles dead-flat at Z=0 flush on screen bottom!
+	const float FloorZ = EvalDampedFloorBounceZ((float)LocalT, 560.0f, 1550.0f, 0.667f);
+	const float FloorPitch = FMath::RadiansToDegrees(FMath::Atan2(FloorZ, 875.0f));
 	const float FadeOut = FMath::Clamp((float)((44.54 - LocalT) / 1.2), 0.0f, 1.0f);
 
-	GlenzFloorMesh->SetWorldLocationAndRotation(FVector(40.0f, 0.0f, FloorZ), FRotator(0.0f, FMath::Sin((float)LocalT * 0.4f) * 6.0f, 0.0f));
+	// Front edge of GlenzFloorMesh (HalfD=445) at X = 35 - 445 = -410 sits 100% flush across the entire bottom edge!
+	GlenzFloorMesh->SetWorldLocationAndRotation(FVector(35.0f, 0.0f, FloorZ), FRotator(FloorPitch, 0.0f, 0.0f));
 	GlenzFloorMesh->SetWorldScale3D(FVector(1.0f, 1.0f, 1.0f));
 	GlenzFloorMesh->SetVisibility(true);
 	if (GlenzFloorMat)
@@ -882,58 +918,64 @@ void ASRDemoDirector::UpdateScene_Glenz(double LocalT, float Bass, float Mid)
 		GlenzFloorMat->SetScalarParameterValue(TEXT("Bass"), Bass);
 	}
 
-	// Lighting for gleaming crystal reflections
-	KeyLight->SetIntensity(4.0f);
+	// Lighting
+	KeyLight->SetIntensity(3.5f);
 	KeyLight->SetLightColor(FLinearColor(0.85f, 0.94f, 1.0f));
 	AccentLightA->SetWorldLocation(FVector(-120.0f, -260.0f, 320.0f));
-	AccentLightA->SetLightColor(FLinearColor(0.25f, 0.72f, 1.0f));
-	AccentLightA->SetIntensity(18000.0f * (1.0f + Bass * 0.6f));
+	AccentLightA->SetLightColor(FLinearColor(0.20f, 0.65f, 1.0f));
+	AccentLightA->SetIntensity(14000.0f * (1.0f + Bass * 0.5f));
 	AccentLightB->SetWorldLocation(FVector(-120.0f, 260.0f, 280.0f));
-	AccentLightB->SetLightColor(FLinearColor(1.0f, 0.32f, 0.85f));
-	AccentLightB->SetIntensity(15000.0f * (1.0f + Mid * 0.5f));
+	AccentLightB->SetLightColor(FLinearColor(1.0f, 0.22f, 0.65f));
+	AccentLightB->SetIntensity(14000.0f * (1.0f + Mid * 0.5f));
 
-	// Glenz Crystal A enters on the exact 7.62s beat drop!
+	// Richly colored, semi-transparent additive Glenz Crystal A (Electric Cobalt Blue / Deep Cyan)
+	// Enters on the exact 7.62s beat drop, bouncing crisply off the chessboard!
 	if (LocalT >= 7.2)
 	{
 		const float T = (float)(LocalT - 7.2);
-		const float Entry = FMath::Clamp(T / 1.0f, 0.0f, 1.0f);
-		// Authentic parabolic bouncing crystal above the checkerboard floor!
-		const float BouncePhase = FMath::Fmod(T * 1.38f, 1.0f);
-		const float BounceZ = 155.0f + 4.0f * BouncePhase * (1.0f - BouncePhase) * (210.0f + Bass * 45.0f);
-		const float DropOffset = (1.0f - Entry) * 580.0f;
-		const float OrbitX = FMath::Cos(T * 0.75f) * 85.0f;
-		const float OrbitY = FMath::Sin(T * 0.92f) * 140.0f;
+		const float Entry = FMath::Clamp(T / 0.9f, 0.0f, 1.0f);
+		const float BouncePhase = FMath::Fmod(T * 1.28f, 1.0f);
+		// Touches floor at Z = 96 cm, arcs cleanly up to Z = 195 cm (generous headroom inside 4K frame!)
+		const float BounceZ = 96.0f + 4.0f * BouncePhase * (1.0f - BouncePhase) * (95.0f + Bass * 20.0f);
+		const float DropOffset = (1.0f - Entry) * (1.0f - Entry) * 440.0f;
+		const float OrbitX = FMath::Cos(T * 0.80f) * 65.0f;
+		const float OrbitY = FMath::Sin(T * 0.96f) * 115.0f;
 
 		GlenzCrystalA->SetWorldLocationAndRotation(
 			FVector(OrbitX, OrbitY, BounceZ + DropOffset),
 			FRotator(T * 78.0f, T * 112.0f, T * 54.0f));
-		const float Squash = (BouncePhase < 0.08f || BouncePhase > 0.92f) ? 0.92f : 1.0f;
-		GlenzCrystalA->SetWorldScale3D(FVector(1.0f / Squash, 1.0f / Squash, Squash) * FadeOut);
+		const float Impact = FMath::Max(0.0f, 1.0f - FMath::Min(BouncePhase, 1.0f - BouncePhase) / 0.12f);
+		const float Squash = 1.0f - 0.14f * Impact * Entry;
+		GlenzCrystalA->SetWorldScale3D(FVector(1.0f / FMath::Sqrt(Squash), 1.0f / FMath::Sqrt(Squash), Squash) * FadeOut);
 		GlenzCrystalA->SetVisibility(true);
 		if (GlenzMatA)
 		{
-			GlenzMatA->SetScalarParameterValue(TEXT("EmissiveBoost"), 0.72f + Bass * 0.38f);
+			GlenzMatA->SetScalarParameterValue(TEXT("EmissiveBoost"), (0.38f + Bass * 0.14f) * FadeOut);
 		}
 	}
 
-	// Second interpenetrating pink/violet Glenz Crystal B enters halfway through (~18.69s)!
-	if (LocalT >= 18.5)
+	// Second richly colored additive Glenz Crystal B (Ruby Crimson / Fiery Amber-Gold)
+	// Interpenetrates Shape A so their colors literally ADD together into glowing electric violet/orchid!
+	if (LocalT >= 15.0)
 	{
-		const float T = (float)(LocalT - 18.5);
-		const float Entry = FMath::Clamp(T / 1.2f, 0.0f, 1.0f);
-		const float BouncePhase = FMath::Fmod(T * 1.38f + 0.5f, 1.0f);
-		const float BounceZ = 128.0f + 4.0f * BouncePhase * (1.0f - BouncePhase) * (185.0f + Mid * 40.0f);
-		const float OrbitX = FMath::Cos(T * 0.75f + PI) * 95.0f;
-		const float OrbitY = FMath::Sin(T * 0.92f + PI) * 155.0f;
+		const float T = (float)(LocalT - 15.0);
+		const float Entry = FMath::Clamp(T / 1.0f, 0.0f, 1.0f);
+		const float BouncePhase = FMath::Fmod(T * 1.28f + 0.42f, 1.0f);
+		const float BounceZ = 86.0f + 4.0f * BouncePhase * (1.0f - BouncePhase) * (100.0f + Mid * 20.0f);
+		// Close intersecting figure-8 orbit so both translucent shapes visibly pass through each other & add!
+		const float OrbitX = FMath::Cos(T * 0.80f + 1.8f) * 65.0f;
+		const float OrbitY = FMath::Sin(T * 0.96f + 1.4f) * 105.0f;
 
 		GlenzCrystalB->SetWorldLocationAndRotation(
-			FVector(OrbitX, OrbitY, BounceZ + (1.0f - Entry) * 550.0f),
+			FVector(OrbitX, OrbitY, BounceZ + (1.0f - Entry) * (1.0f - Entry) * 440.0f),
 			FRotator(-T * 92.0f, T * 86.0f, -T * 68.0f));
-		GlenzCrystalB->SetWorldScale3D(FVector(FadeOut));
+		const float Impact = FMath::Max(0.0f, 1.0f - FMath::Min(BouncePhase, 1.0f - BouncePhase) / 0.12f);
+		const float Squash = 1.0f - 0.14f * Impact * Entry;
+		GlenzCrystalB->SetWorldScale3D(FVector(1.0f / FMath::Sqrt(Squash), 1.0f / FMath::Sqrt(Squash), Squash) * FadeOut);
 		GlenzCrystalB->SetVisibility(true);
 		if (GlenzMatB)
 		{
-			GlenzMatB->SetScalarParameterValue(TEXT("EmissiveBoost"), 0.72f + Mid * 0.38f);
+			GlenzMatB->SetScalarParameterValue(TEXT("EmissiveBoost"), (0.38f + Mid * 0.14f) * FadeOut);
 		}
 	}
 }
@@ -1484,6 +1526,7 @@ void ASRDemoDirector::CaptureVerificationScreenshotIfRequested()
 		{ 104.75, TEXT("sr_03a_pam_distant.png") },
 		{ 105.65, TEXT("sr_03b_pam_approaching.png") },
 		{ 110.5, TEXT("sr_04_beg_title.png") },
+		{ 118.0, TEXT("sr_05a_glenz_bounce.png") },
 		{ 140.5, TEXT("sr_05_glenz_crystals.png") },
 		{ 167.5, TEXT("sr_06_tunneli_dots.png") },
 		{ 184.5, TEXT("sr_07_techno_circles.png") },
