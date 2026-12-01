@@ -1,0 +1,379 @@
+Second Reality
+
+Copyright (C) 1993 by the Future Crew
+
+
+
+This demo won the Assembly'93
+annual international demo competition
+held in Finland, summer 1993.
+
+
+
+As the PC organizers of Assembly'93,
+we would like to thank the following
+companies for sponsoring the event:
+
+Advanced Gravis
+Canada
+Epic MegaGames
+USA
+Waite Group Press
+USA
+Terton
+Finland
+HiCompu
+Finland
+Toptronics
+Finland
+Pro Component
+Finland
+Lan Vision
+Finland
+Data Fellows
+Finland
+
+
+Don't forget to attend Assembly'94!
+
+
+
+If you want to contact us, please
+read the FCINFO10.TXT file first.
+The questions you'd like to ask
+might already be answered there.
+
+
+
+Future Crew greets the following groups:
+
+Sonic PC
+Access Denied
+Silents PC
+Avalanche
+Xography
+Witan
+Triton
+Epical
+Electromotive Force
+Extreme
+Renaissance
+Iguana
+Darkzone
+Dust
+Pentagon
+Surprise! Productions
+Paranoids
+Cascada
+Majic 12
+iCE
+Anarchy PC
+
+
+
+The members of Future Crew send
+their personal greetings to:
+
+
+Psi:
+
+The Silents PC members
+Lord Cyrix / Access Denied
+Daryl / Sun Projects
+Tran & White Shadow
+Dr.Weird / DanTe
+Martti Palonen
+Jussi Markula
+Mikko Vierula
+Jussi Leppänen
+
+
+Wildfire:
+
+Emphii, Mace & Shaft
+Extream
+Sonic PC members
+All the people I met at Asm'93
+
+
+Purple Motion:
+
+Lord Cyrix / Access Denied
+Kwisatz Haderach / Tri-Pirata
+Purple Bandit
+Louis Crespo
+Green Jester / S!P
+Nicolas Ayme
+Tonedeaf / Extreme
+Lizard King & Vogue / Triton
+Timo Flink
+Druid / EMF
+C.C.Catch / Renaissance
+John Smith / Advanced Gravis
+- You are one cool guy!
+Silent Mode / Pentagon
+Dust members at Asm'93
+Drift
+Faceless / Pentagram
+All members of Fulmar Design
+Cybelius & Mellow-D / Sonic PC
+Arjan Brussee / Digital Dimensions
+Silents PC members
+
+
+Skaven:
+
+Devastator, Druid & Saracen / EMF
+Lord Cyrix / Access Denied
+Faceless / Pentagram
+C.C.Catch / Renaissance
+John Smith / Advanced Gravis
+All the people I met at Asm'93
+Mikko Saario
+Ville Tirronen
+Mika Tammenkoski
+Mikko Kodisoja
+All musicians on the PC scene
+
+
+Trug:
+
+Triton coders
+Silents coders
+Ford Prefect
+Calius
+GuildMast
+ZigZag
+Leinad
+Jizmak
+SRebel
+wReam
+Bourbon
+Patch
+Zax
+cc
+Sand
+wilco
+Juha Pajunen
+Kaj Tuomi
+Tomi Suominen
+Antti Rinne
+
+
+Pixel:
+
+Lord Cyrix / Access Denied
+Faceless / Pentagram
+Chris Zimman / Quantum Accelerator
+Martin / Silents PC
+John Smith / Advanced Gravis
+McGarret / Genesis BBS
+Erroll / iCE Euro
+Timo Flink
+Riku Rokkanen
+Janne Pellinen
+Toffe Laustiola
+
+
+Abyss:
+
+Eija - I love you!
+FTJ / Sonic PC
+John Smith / Advanced Gravis
+Dark Inventor & Bobo / VSW
+Michael Hoess
+Arjan Pool
+Teppo Oranne
+Embo
+Lord Cyrix & Jumping Jack Flash
+Access Denied
+Teppo Oranne
+Embo
+Sparr / iCE
+Mizar / Chronicle
+Mik & Jaz / Sonic PC
+Tran & White Shadow
+Dr. Doom / Paranoids
+Timo / Xography
+All users of StarPort
+
+
+Marvel:
+
+Murk and the rest of Sonic Amiga
+Mik / Sonic PC
+PowerOn
+Roi
+John Smith / Advanced Gravis
+Erroll / iCE Euro
+
+
+GORE:
+
+Lord Cyrix / Access Denied
+John "Ricochet" Smith
+Advanced Gravis
+Chris Zimman / Quantum Accelerator
+Phil Shatz
+Tran & White Shadow
+Arjan Brussee / Digital Dimensions
+Jake & Henchman
+FC Internet PR-Division
+Janne Pellinen
+Jari Cederberg
+Jani Suominen
+Riku Rokkanen
+Miha Peternel
+The author of C-64 Emulator
+Martin / Silents PC
+Pallbearer / The Toxic Zombies
+Timo / Xography
+JCAB, JARE & Parasite / Iguana
+C.C.Catch & Daredevil
+Renaissance
+Jumping Jack Flash, Mark Helwig,
+Boris Ottlewski & Venior
+Access Denied
+Faceless / Pentagram
+Erroll & Wiperson / iCE Euro
+Mitchell Waite
+The Waite Group Press
+Alex & Micha / Witan
+Red Scorpion & Firefly
+Surprise! Productions
+Ford Prefect, Leinad, Patch & Zax
+Avalanche
+Syntax Error & Tempus Thales / iCE USA
+Baldric & Zyric / Extreme
+Kwisatz Haderach / Tri-Pirata
+Devastator / Electromotive Force
+Jeff Glaze / C.A.N.
+ViniT, Bourbon, Calius,
+Arcane, MrFanatic, 
+CP & GuildMast
+Internet Relay Chat
+Mik, Jaz, Mellow-D,
+Cybelius & FTJ
+Sonic PC
+Zodiak / Cascada
+Silent Mode / Pentagon
+Zak / Inapt
+Kapsu / Epical
+Loot / Triton
+Mike & Kent Arnold
+Grendel / Byterapers
+MeeGosh / The Movement
+Noble Man, Turtle, Pehu,
+Moku, Target, DDT & SOB
+Accession
+Xenit, Teque & Lancelot
+Aggression
+Rex / Hysteria
+Ossi Mäntylahti / Pelit
+
+
+
+The winners of IRC:
+
+Arcane - FC's fave poet!
+Calius
+Sand
+cc
+
+
+		
+All FC distribution site SysOps:
+
+USA:
+Chris Zimman / Quantum Accelerator
+Daredevil / The Sound Barrier
+Soul Rebel / Eleutheria
+Grid Runner / The Power Grid
+Lion Heart / Red Sector BBS
+Holy Water / The End of Time
+Daniel Potter / Programmer's Oasis
+
+England:
+Rob Barth / Sound & Vision
+
+Canada:
+Snibble / Spasm-o-Tron
+
+Australia:
+Bartender / Tequila Sunrise
+
+Belgium:
+Lord Cyrix / Point Break
+McGarret / Genesis
+
+Denmark:
+Executioner / Crack Central
+
+Germany:
+BitBlaster / The BitBlaster BBS
+Trojaner / The Continental
+
+Holland:
+Preceptor / The Consultation
+
+Israel:
+Shachar Cafri / The Bureaucratic
+
+Norway:
+Stinger / Romeo November
+
+Spain:
+Gvyt / Dracker BBS
+
+Sweden:
+ZED / Illusion
+
+Switzerland:
+PfUsuUS / Wonderland
+
+
+
+
+
+
+
+
+
+
+
+Thank you for experiencing
+
+Second Reality
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+%
+
+
+
+

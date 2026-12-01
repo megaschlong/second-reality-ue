@@ -1,0 +1,26 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "{2FD79BEE-FADD-4EB4-9DA2-DFD94CED3907}",
+	"Category": "",
+	"Description": "Second Reality (Future Crew, 1993) - 4K Unreal Engine 5.8 Remake",
+	"Modules": [
+		{
+			"Name": "SecondRealityUE",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	],
+	"Plugins": [
+		{
+			"Name": "ProceduralMeshComponent",
+			"Enabled": true
+		},
+		{
+			"Name": "PythonScriptPlugin",
+			"Enabled": true,
+			"TargetAllowList": [
+				"Editor"
+			]
+		}
+	]
+}

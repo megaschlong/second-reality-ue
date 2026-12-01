@@ -1,0 +1,722 @@
+"""
+Run via UnrealEditor-Cmd to create and save all 5 native UE 5.8 Materials
+and the startup /Game/Maps/SecondReality level.
+"""
+import unreal
+
+MEL = unreal.MaterialEditingLibrary
+EAL = unreal.EditorAssetLibrary
+AT  = unreal.AssetToolsHelpers.get_asset_tools()
+
+EAL.make_directory("/Game/Materials")
+EAL.make_directory("/Game/Maps")
+
+
+def create_or_open_material(name):
+    path = f"/Game/Materials/{name}"
+    if EAL.does_asset_exist(path):
+        EAL.delete_asset(path)
+    mat = AT.create_asset(name, "/Game/Materials", unreal.Material, unreal.MaterialFactoryNew())
+    return mat
+
+
+def make_scalar_param(mat, name, default_val, x, y):
+    node = MEL.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, x, y)
+    node.set_editor_property("parameter_name", name)
+    node.set_editor_property("default_value", float(default_val))
+    return node
+
+
+def make_vector_param(mat, name, rgba, x, y):
+    node = MEL.create_material_expression(mat, unreal.MaterialExpressionVectorParameter, x, y)
+    node.set_editor_property("parameter_name", name)
+    node.set_editor_property("default_value", unreal.LinearColor(rgba[0], rgba[1], rgba[2], rgba[3]))
+    return node
+
+
+def make_tex_obj_param(mat, name, x, y):
+    node = MEL.create_material_expression(mat, unreal.MaterialExpressionTextureObjectParameter, x, y)
+    node.set_editor_property("parameter_name", name)
+    default_tex = unreal.load_asset("/Engine/EngineResources/DefaultTexture")
+    if default_tex:
+        node.set_editor_property("texture", default_tex)
+    return node
+
+
+# ---------------------------------------------------------------------------
+# 1. M_SR_LitPBR (U2A spaceships, U2E 57-object 3D City, Comanche 3D Terrain)
+# ---------------------------------------------------------------------------
+print("Creating M_SR_LitPBR...")
+m_pbr = create_or_open_material("M_SR_LitPBR")
+m_pbr.set_editor_property("two_sided", True)
+
+vc = MEL.create_material_expression(m_pbr, unreal.MaterialExpressionVertexColor, -500, -100)
+tint = make_vector_param(m_pbr, "TintColor", (1.0, 1.0, 1.0, 1.0), -500, -300)
+mul_base = MEL.create_material_expression(m_pbr, unreal.MaterialExpressionMultiply, -250, -150)
+MEL.connect_material_expressions(vc, "", mul_base, "A")
+MEL.connect_material_expressions(tint, "", mul_base, "B")
+MEL.connect_material_property(mul_base, "", unreal.MaterialProperty.MP_BASE_COLOR)
+
+met = make_scalar_param(m_pbr, "Metallic", 0.42, -300, 40)
+rgh = make_scalar_param(m_pbr, "Roughness", 0.34, -300, 140)
+MEL.connect_material_property(met, "", unreal.MaterialProperty.MP_METALLIC)
+MEL.connect_material_property(rgh, "", unreal.MaterialProperty.MP_ROUGHNESS)
+
+em_boost = make_scalar_param(m_pbr, "EmissiveBoost", 0.30, -500, 260)
+mul_em = MEL.create_material_expression(m_pbr, unreal.MaterialExpressionMultiply, -250, 220)
+MEL.connect_material_expressions(mul_base, "", mul_em, "A")
+MEL.connect_material_expressions(em_boost, "", mul_em, "B")
+MEL.connect_material_property(mul_em, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+
+MEL.recompile_material(m_pbr)
+EAL.save_asset("/Game/Materials/M_SR_LitPBR")
+
+
+# ---------------------------------------------------------------------------
+# 2. M_SR_GlenzCrystal (Translucent Faceted Fresnel Crystal Vectors!)
+# ---------------------------------------------------------------------------
+print("Creating M_SR_GlenzCrystal...")
+m_glenz = create_or_open_material("M_SR_GlenzCrystal")
+m_glenz.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+m_glenz.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+m_glenz.set_editor_property("two_sided", True)
+
+g_vc = MEL.create_material_expression(m_glenz, unreal.MaterialExpressionVertexColor, -700, -150)
+g_tint = make_vector_param(m_glenz, "TintColor", (0.35, 0.78, 1.0, 1.0), -700, 50)
+g_em = make_scalar_param(m_glenz, "EmissiveBoost", 1.35, -700, 250)
+g_fres = MEL.create_material_expression(m_glenz, unreal.MaterialExpressionFresnel, -700, 420)
+g_fres.set_editor_property("exponent", 2.2)
+g_fres.set_editor_property("base_reflect_fraction", 0.14)
+
+g_custom = MEL.create_material_expression(m_glenz, unreal.MaterialExpressionCustom, -300, 0)
+g_custom.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT4)
+g_custom.set_editor_property("code", """
+float3 col = lerp(VC, Tint.rgb, 0.22);
+float3 rim = lerp(col, float3(0.92, 0.97, 1.0), saturate(Fres * 0.65));
+float3 emis = rim * (0.42 + Fres * 0.78) * Boost;
+float op = saturate(0.56 + Fres * 0.36);
+return float4(emis, op);
+""")
+g_inputs = []
+for nm in ("VC", "Tint", "Boost", "Fres"):
+    inp = unreal.CustomInput()
+    inp.set_editor_property("input_name", nm)
+    g_inputs.append(inp)
+g_custom.set_editor_property("inputs", g_inputs)
+
+MEL.connect_material_expressions(g_vc, "", g_custom, "VC")
+MEL.connect_material_expressions(g_tint, "", g_custom, "Tint")
+MEL.connect_material_expressions(g_em, "", g_custom, "Boost")
+MEL.connect_material_expressions(g_fres, "", g_custom, "Fres")
+
+g_mask_rgb = MEL.create_material_expression(m_glenz, unreal.MaterialExpressionComponentMask, -80, -40)
+g_mask_rgb.set_editor_property("r", True)
+g_mask_rgb.set_editor_property("g", True)
+g_mask_rgb.set_editor_property("b", True)
+g_mask_rgb.set_editor_property("a", False)
+MEL.connect_material_expressions(g_custom, "", g_mask_rgb, "")
+
+g_mask_a = MEL.create_material_expression(m_glenz, unreal.MaterialExpressionComponentMask, -80, 100)
+g_mask_a.set_editor_property("r", False)
+g_mask_a.set_editor_property("g", False)
+g_mask_a.set_editor_property("b", False)
+g_mask_a.set_editor_property("a", True)
+MEL.connect_material_expressions(g_custom, "", g_mask_a, "")
+
+MEL.connect_material_property(g_mask_rgb, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+MEL.connect_material_property(g_mask_a, "", unreal.MaterialProperty.MP_OPACITY)
+
+MEL.recompile_material(m_glenz)
+EAL.save_asset("/Game/Materials/M_SR_GlenzCrystal")
+
+
+# ---------------------------------------------------------------------------
+# 3. M_SR_InstancedOrb (Tunneli, Dots, Starfield - PerInstanceCustomData!)
+# ---------------------------------------------------------------------------
+print("Creating M_SR_InstancedOrb...")
+m_orb = create_or_open_material("M_SR_InstancedOrb")
+m_orb.set_editor_property("used_with_instanced_static_meshes", True)
+
+cd0 = MEL.create_material_expression(m_orb, unreal.MaterialExpressionPerInstanceCustomData, -650, -180)
+cd0.set_editor_property("data_index", 0)
+cd0.set_editor_property("const_default_value", 0.5)
+
+cd1 = MEL.create_material_expression(m_orb, unreal.MaterialExpressionPerInstanceCustomData, -650, -60)
+cd1.set_editor_property("data_index", 1)
+cd1.set_editor_property("const_default_value", 0.8)
+
+cd2 = MEL.create_material_expression(m_orb, unreal.MaterialExpressionPerInstanceCustomData, -650, 60)
+cd2.set_editor_property("data_index", 2)
+cd2.set_editor_property("const_default_value", 1.0)
+
+cd3 = MEL.create_material_expression(m_orb, unreal.MaterialExpressionPerInstanceCustomData, -650, 180)
+cd3.set_editor_property("data_index", 3)
+cd3.set_editor_property("const_default_value", 1.8)
+
+o_custom = MEL.create_material_expression(m_orb, unreal.MaterialExpressionCustom, -350, 0)
+o_custom.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+o_custom.set_editor_property("code", "return float3(R, G, B) * E;")
+o_inputs = []
+for nm in ("R", "G", "B", "E"):
+    inp = unreal.CustomInput()
+    inp.set_editor_property("input_name", nm)
+    o_inputs.append(inp)
+o_custom.set_editor_property("inputs", o_inputs)
+
+MEL.connect_material_expressions(cd0, "", o_custom, "R")
+MEL.connect_material_expressions(cd1, "", o_custom, "G")
+MEL.connect_material_expressions(cd2, "", o_custom, "B")
+MEL.connect_material_expressions(cd3, "", o_custom, "E")
+
+o_base = MEL.create_material_expression(m_orb, unreal.MaterialExpressionCustom, -350, -220)
+o_base.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+o_base.set_editor_property("code", "return float3(R, G, B);")
+ob_inputs = []
+for nm in ("R", "G", "B"):
+    inp = unreal.CustomInput()
+    inp.set_editor_property("input_name", nm)
+    ob_inputs.append(inp)
+o_base.set_editor_property("inputs", ob_inputs)
+MEL.connect_material_expressions(cd0, "", o_base, "R")
+MEL.connect_material_expressions(cd1, "", o_base, "G")
+MEL.connect_material_expressions(cd2, "", o_base, "B")
+
+o_met = MEL.create_material_expression(m_orb, unreal.MaterialExpressionConstant, -300, 180)
+o_met.set_editor_property("r", 0.72)
+o_rgh = MEL.create_material_expression(m_orb, unreal.MaterialExpressionConstant, -300, 260)
+o_rgh.set_editor_property("r", 0.14)
+
+MEL.connect_material_property(o_base, "", unreal.MaterialProperty.MP_BASE_COLOR)
+MEL.connect_material_property(o_custom, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+MEL.connect_material_property(o_met, "", unreal.MaterialProperty.MP_METALLIC)
+MEL.connect_material_property(o_rgh, "", unreal.MaterialProperty.MP_ROUGHNESS)
+
+MEL.recompile_material(m_orb)
+EAL.save_asset("/Game/Materials/M_SR_InstancedOrb")
+
+
+# ---------------------------------------------------------------------------
+# 4. M_SR_PlasmaCube (Live 4K Animated Plasma on 3D Beveled Cube!)
+# ---------------------------------------------------------------------------
+print("Creating M_SR_PlasmaCube...")
+m_pcube = create_or_open_material("M_SR_PlasmaCube")
+m_pcube.set_editor_property("two_sided", True)
+
+pc_uv = MEL.create_material_expression(m_pcube, unreal.MaterialExpressionTextureCoordinate, -650, -180)
+pc_t = make_scalar_param(m_pcube, "Time", 0.0, -650, -40)
+pc_b = make_scalar_param(m_pcube, "Bass", 0.0, -650, 80)
+pc_p = make_scalar_param(m_pcube, "PalettePhase", 0.0, -650, 200)
+
+pc_custom = MEL.create_material_expression(m_pcube, unreal.MaterialExpressionCustom, -320, 0)
+pc_custom.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+pc_custom.set_editor_property("code", """
+float2 p = UV * 2.0 - 1.0;
+float v = sin(p.x * 4.5 + Time * 1.9);
+v += sin(p.y * 5.2 - Time * 1.5);
+v += sin((p.x + p.y) * 4.0 + Time * 1.2);
+float cx = p.x + 0.55 * sin(Time * 0.85);
+float cy = p.y + 0.55 * cos(Time * 1.15);
+v += sin(sqrt(cx*cx + cy*cy + 0.05) * 9.5 - Time * 3.1);
+v = v * 0.25 + 0.5;
+
+float ph = PalettePhase * 6.28318 + v * 5.2 + Bass * 0.45;
+float3 col;
+col.r = 0.5 + 0.5 * sin(ph + 0.0);
+col.g = 0.5 + 0.5 * sin(ph + 2.05);
+col.b = 0.5 + 0.5 * sin(ph + 4.10);
+col = pow(saturate(col), 1.35);
+
+// Glowing metallic edge frame around each cube face
+float edge = max(abs(p.x), abs(p.y));
+float border = smoothstep(0.91, 0.99, edge);
+col = lerp(col, float3(0.75, 0.92, 1.35), border * 0.85);
+return col * (1.05 + Bass * 0.45);
+""")
+pc_inputs = []
+for nm in ("UV", "Time", "Bass", "PalettePhase"):
+    inp = unreal.CustomInput()
+    inp.set_editor_property("input_name", nm)
+    pc_inputs.append(inp)
+pc_custom.set_editor_property("inputs", pc_inputs)
+
+MEL.connect_material_expressions(pc_uv, "", pc_custom, "UV")
+MEL.connect_material_expressions(pc_t, "", pc_custom, "Time")
+MEL.connect_material_expressions(pc_b, "", pc_custom, "Bass")
+MEL.connect_material_expressions(pc_p, "", pc_custom, "PalettePhase")
+
+pc_met = MEL.create_material_expression(m_pcube, unreal.MaterialExpressionConstant, -300, 200)
+pc_met.set_editor_property("r", 0.48)
+pc_rgh = MEL.create_material_expression(m_pcube, unreal.MaterialExpressionConstant, -300, 280)
+pc_rgh.set_editor_property("r", 0.16)
+
+MEL.connect_material_property(pc_custom, "", unreal.MaterialProperty.MP_BASE_COLOR)
+MEL.connect_material_property(pc_custom, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+MEL.connect_material_property(pc_met, "", unreal.MaterialProperty.MP_METALLIC)
+MEL.connect_material_property(pc_rgh, "", unreal.MaterialProperty.MP_ROUGHNESS)
+
+MEL.recompile_material(m_pcube)
+EAL.save_asset("/Game/Materials/M_SR_PlasmaCube")
+
+
+# ---------------------------------------------------------------------------
+# 5. M_SR_ScreenFX (Master 4K GPU Demoscene Shader Suite!)
+# ---------------------------------------------------------------------------
+print("Creating M_SR_ScreenFX...")
+m_fx = create_or_open_material("M_SR_ScreenFX")
+m_fx.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+m_fx.set_editor_property("two_sided", True)
+
+fx_uv = MEL.create_material_expression(m_fx, unreal.MaterialExpressionTextureCoordinate, -800, -420)
+fx_mtex = make_tex_obj_param(m_fx, "MainTex", -800, -300)
+fx_atex = make_tex_obj_param(m_fx, "AuxTex", -800, -160)
+fx_mode = make_scalar_param(m_fx, "Mode", 0.0, -800, -20)
+fx_time = make_scalar_param(m_fx, "Time", 0.0, -800, 70)
+fx_gtime = make_scalar_param(m_fx, "GlobalTime", 0.0, -800, 160)
+fx_bass = make_scalar_param(m_fx, "Bass", 0.0, -800, 250)
+fx_mid = make_scalar_param(m_fx, "Mid", 0.0, -800, 340)
+fx_fade = make_scalar_param(m_fx, "Fade", 1.0, -800, 430)
+fx_flash = make_scalar_param(m_fx, "Flash", 0.0, -800, 520)
+fx_pa = make_vector_param(m_fx, "ParamA", (0.0, 0.0, 0.0, 0.0), -800, 620)
+fx_pb = make_vector_param(m_fx, "ParamB", (0.0, 0.0, 0.0, 0.0), -800, 780)
+
+SCREEN_FX_HLSL = r"""
+float3 col = float3(0.0, 0.0, 0.0);
+float m = floor(Mode + 0.5);
+float aspect = 16.0 / 9.0;
+
+// Helper hash for crisp 4K twinkling stars & noise
+float2 cell;
+float2 fuv;
+
+if (m < 0.5)
+{
+    // MODE 0: Deep Space Starfield + optional Twilight Horizon (ParamA.x)
+    float skyGlow = ParamA.x;
+    float grad = pow(saturate(UV.y), 2.2);
+    col = lerp(float3(0.004, 0.006, 0.018), float3(0.035, 0.065, 0.17), grad * (0.35 + skyGlow * 1.4));
+    // Crisp 2-layer procedural 4K starfield
+    for (int layer = 0; layer < 2; layer++)
+    {
+        float scale = (layer == 0) ? 72.0 : 140.0;
+        float2 st = float2(UV.x * aspect, UV.y) * scale + float2(Time * (0.06 + layer * 0.04), 0.0);
+        float2 id = floor(st);
+        float2 fr = frac(st) - 0.5;
+        float h = frac(sin(dot(id, float2(127.1 + layer * 31.7, 311.7))) * 43758.5453);
+        if (h > 0.965)
+        {
+            float2 jitter = float2(frac(h * 17.3) - 0.5, frac(h * 29.1) - 0.5) * 0.55;
+            float d = length(fr - jitter);
+            float tw = 0.6 + 0.4 * sin(Time * (2.5 + frac(h * 11.0) * 4.0) + h * 100.0);
+            float star = smoothstep(0.16, 0.01, d) * tw;
+            col += star * lerp(float3(0.75, 0.88, 1.0), float3(1.0, 0.92, 0.78), frac(h * 43.0)) * (layer == 0 ? 1.25 : 0.75);
+        }
+    }
+}
+else if (m < 1.5)
+{
+    // MODE 1: Alku Scrolling Twilight Horizon (alku_horizon.png)
+    float yTop = ParamA.y;
+    float yBot = ParamA.z;
+    if (UV.y >= yTop && UV.y <= yBot)
+    {
+        float ny = (UV.y - yTop) / max(0.001, (yBot - yTop));
+        float2 suv = float2(frac(UV.x * 0.55 + ParamA.x), ny);
+        col = Texture2DSample(MainTex, MainTexSampler, suv).rgb;
+        // Subtle horizon atmospheric sheen
+        float hor = exp(-pow((ny - 0.58) * 6.5, 2.0));
+        col += float3(0.10, 0.04, 0.16) * hor;
+        // Crisp 4K overlay stars in upper sky
+        if (ny < 0.55)
+        {
+            float2 st = float2(UV.x * aspect + ParamA.x * 0.4, ny) * 95.0;
+            float2 id = floor(st);
+            float2 fr = frac(st) - 0.5;
+            float h = frac(sin(dot(id, float2(127.1, 311.7))) * 43758.5453);
+            if (h > 0.975)
+            {
+                float d = length(fr);
+                float tw = 0.55 + 0.45 * sin(Time * 3.5 + h * 90.0);
+                col += smoothstep(0.14, 0.01, d) * tw * float3(0.85, 0.92, 1.0) * (1.0 - ny / 0.55);
+            }
+        }
+        // Soft letterbox edge feather
+        float edge = smoothstep(0.0, 0.025, ny) * smoothstep(1.0, 0.975, ny);
+        col *= edge;
+    }
+}
+else if (m < 2.5)
+{
+    // MODE 2: PAM - Praxis Cataclysmic Supernova Explosion!
+    float prog = saturate(ParamA.x);
+    float2 p = (UV - 0.5) * float2(aspect, 1.0);
+    float r = length(p);
+    float ang = atan2(p.y, p.x);
+
+    // Multi-frequency procedural plasma turbulence
+    float turb = sin(p.x * 11.0 + Time * 4.0) * cos(p.y * 11.0 - Time * 3.2) * 0.5
+               + sin(r * 18.0 - Time * 9.0 + ang * 4.0) * 0.35
+               + cos(ang * 9.0 + r * 24.0 - Time * 11.0) * 0.25;
+
+    float coreRad = 0.05 + pow(prog, 0.72) * 1.15;
+    float fireball = exp(-pow(max(0.0, r - coreRad * 0.45) / max(0.06, coreRad * 0.65), 2.0));
+    fireball *= (0.78 + 0.35 * turb);
+
+    // Iconic tilted planar Praxis Shockwave Ring!
+    float2 pr = float2(p.x * 0.92 - p.y * 0.39, (p.x * 0.39 + p.y * 0.92) * 2.8);
+    float rr = length(pr);
+    float ringRad = prog * 1.65;
+    float ring = exp(-pow((rr - ringRad) * 16.0, 2.0)) * (1.0 - prog * 0.35);
+
+    // Radiant volumetric shock beams
+    float rays = pow(0.5 + 0.5 * sin(ang * 14.0 + Time * 1.8) * cos(ang * 9.0 - Time * 2.4), 3.0) * exp(-r * 2.1) * prog;
+
+    float3 fireCol = lerp(float3(0.95, 0.14, 0.02), float3(1.0, 0.72, 0.18), saturate(fireball * 1.4));
+    fireCol = lerp(fireCol, float3(1.6, 1.45, 1.25), saturate(pow(fireball, 2.4)));
+
+    float3 ringCol = float3(0.45, 0.82, 1.85) * ring * 2.2;
+    col = fireCol * fireball * 1.65 + ringCol + float3(1.1, 0.55, 0.22) * rays * 1.1;
+}
+else if (m < 3.5)
+{
+    // MODE 3: BegLogo - SECOND REALITY Metallic Blue Beast Title!
+    // Frame 1280x928 (aspect ~1.38) centered cleanly inside 16:9 with crisp white backdrop
+    float imgAspect = 1.38;
+    float scaleX = aspect / imgAspect;
+    float2 tuv = float2((UV.x - 0.5) * scaleX + 0.5, UV.y);
+    float3 bg = float3(0.97, 0.985, 1.0);
+    if (tuv.x >= 0.0 && tuv.x <= 1.0 && tuv.y >= 0.0 && tuv.y <= 1.0)
+    {
+        col = Texture2DSample(MainTex, MainTexSampler, tuv).rgb;
+    }
+    else
+    {
+        col = bg;
+    }
+    // Sweeping metallic specular shimmer over the blue metallic lettering
+    float sweep = exp(-pow((UV.x - UV.y * 0.45 - frac(Time * 0.16) * 2.2 + 0.6) * 12.0, 2.0));
+    float blueMask = saturate((col.b - col.r) * 3.5);
+    col += float3(0.35, 0.55, 0.95) * sweep * blueMask * 0.65;
+    // Gentle cool cobalt edge vignette
+    float vig = 1.0 - 0.18 * dot(UV - 0.5, UV - 0.5);
+    col *= vig;
+}
+else if (m < 4.5)
+{
+    // MODE 4: TECHNO - Interference Moire Circles (Phase 0) & Kaleidoscope Bars (Phase 1)
+    float phase = ParamA.x;
+    float2 p = (UV - 0.5) * float2(aspect, 1.0);
+    if (phase < 0.5)
+    {
+        // Iconic Psi Techno Concentric Moire Interference Circles!
+        float2 c1 = float2(sin(Time * 1.25) * 0.38, cos(Time * 0.95) * 0.26);
+        float2 c2 = float2(cos(Time * 1.45 + 1.2) * 0.36, sin(Time * 1.15) * 0.28);
+        float2 c3 = float2(sin(Time * 0.72 + 2.4) * 0.24, cos(Time * 1.65) * 0.20);
+        float freq = 58.0 + sin(Time * 0.8) * 14.0 + Bass * 8.0;
+        float w1 = sin(length(p - c1) * freq - Time * 7.5);
+        float w2 = sin(length(p - c2) * freq - Time * 7.5);
+        float w3 = sin(length(p - c3) * (freq * 0.75) + Time * 5.0);
+        float moire = (w1 * w2) * 0.75 + w3 * 0.25;
+        float bands = smoothstep(-0.15, 0.15, moire);
+        float glow = exp(-abs(moire) * 7.0);
+        float3 colA = float3(0.03, 0.05, 0.16);
+        float3 colB = lerp(float3(0.15, 0.78, 1.15), float3(0.85, 0.32, 1.15), 0.5 + 0.5 * sin(Time * 1.3 + length(p) * 3.0));
+        col = lerp(colA, colB, bands) + float3(0.65, 0.92, 1.35) * glow * (0.45 + Bass * 0.85);
+    }
+    else
+    {
+        // Phase B: Kaleidoscope Rotating Geometric Octagon & Radial Strobe Bars!
+        float pt = max(0.0, ParamB.x);
+        float r = length(p);
+        float ang = atan2(p.y, p.x) + pt * 1.15 + sin(pt * 0.7) * 0.8;
+        float sector = 6.28318 / 8.0;
+        float ka = abs(fmod(abs(ang), sector) - sector * 0.5);
+        float octDist = r * cos(ka);
+        float bars = sin(octDist * 42.0 - pt * 14.0);
+        float radial = sin(ang * 16.0 + sin(r * 12.0 - pt * 6.0));
+        float pattern = smoothstep(-0.1, 0.1, bars * 0.7 + radial * 0.35);
+        float hue = frac(pt * 0.18 + octDist * 0.8);
+        float3 neon = 0.55 + 0.45 * cos(6.28318 * (hue + float3(0.0, 0.33, 0.67)));
+        col = lerp(float3(0.02, 0.02, 0.08), neon * (1.25 + Bass * 0.95), pattern);
+        col += float3(0.9, 0.95, 1.3) * exp(-r * 6.0) * (0.7 + Bass * 0.8);
+    }
+}
+else if (m < 5.5)
+{
+    // MODE 5: PANIC - Fakeout Wavy RGB Curtain & Vertical Strip Collapse!
+    float collapse = saturate(ParamA.x);
+    float stripId = floor(UV.x * 48.0);
+    float stripRand = frac(sin(stripId * 91.7) * 43758.5453);
+    float drop = max(0.0, collapse * 1.55 - stripRand * 0.55);
+    float sy = UV.y - drop * drop * 1.25;
+    if (sy >= 0.0 && sy <= 1.0)
+    {
+        float wave1 = sin(UV.x * 16.0 + Time * 4.5 + sin(sy * 8.0 + Time * 2.5));
+        float wave2 = cos(UV.x * 24.0 - Time * 3.8 + sy * 10.0);
+        float curtain = 0.5 + 0.5 * sin(UV.x * 38.0 + wave1 * 2.2 - Time * 5.0);
+        float scan = 0.88 + 0.12 * sin(sy * 360.0);
+        float3 c1 = float3(0.95, 0.18, 0.32);
+        float3 c2 = float3(0.12, 0.62, 1.05);
+        float3 c3 = float3(0.22, 0.95, 0.52);
+        float sel = 0.5 + 0.5 * sin(sy * 5.0 + Time * 1.8 + wave2);
+        col = lerp(lerp(c1, c2, curtain), c3, sel * 0.45) * scan * (0.95 + Bass * 0.45);
+        // Subtle horizontal fold shadow
+        col *= (0.72 + 0.28 * cos(sy * 12.0 + Time * 2.2));
+    }
+}
+else if (m < 6.5)
+{
+    // MODE 6: FOREST - Emerald Raytraced Hills (forest_hills.png)
+    float2 fuv2 = UV + float2(sin(UV.y * 12.0 + Time * 1.4) * 0.0018, 0.0);
+    col = Texture2DSample(MainTex, MainTexSampler, saturate(fuv2)).rgb;
+    // Lush sunlit forest atmosphere enhancement
+    float sun = exp(-length((UV - float2(0.25, 0.18)) * float2(aspect, 1.0)) * 2.1);
+    col = pow(max(col, 0.0), 0.94) * 1.12 + float3(0.18, 0.26, 0.08) * sun * (0.55 + Bass * 0.25);
+}
+else if (m < 7.5)
+{
+    // MODE 7: LENS - Real Physically-Inspired Refracting Crystal Magnifying Sphere!
+    float imgAspect = 4.0 / 3.0;
+    float scaleX = aspect / imgAspect;
+    float2 baseUV = float2((UV.x - 0.5) * scaleX + 0.5, UV.y);
+
+    float2 center = float2(ParamA.x, ParamA.y);
+    float rad = ParamA.z;
+    float2 d = (UV - center) * float2(aspect, 1.0);
+    float dist = length(d);
+
+    // Background sample
+    if (baseUV.x >= 0.0 && baseUV.x <= 1.0 && baseUV.y >= 0.0 && baseUV.y <= 1.0)
+    {
+        col = Texture2DSample(MainTex, MainTexSampler, baseUV).rgb;
+    }
+
+    // Soft cast shadow just outside/under the crystal sphere
+    float shadowDist = length((UV - (center + float2(0.015, 0.02))) * float2(aspect, 1.0));
+    if (dist >= rad && shadowDist < rad * 1.14)
+    {
+        col *= lerp(0.35, 1.0, smoothstep(rad * 0.98, rad * 1.14, shadowDist));
+    }
+
+    if (dist < rad)
+    {
+        float2 nd = d / max(0.0001, rad);
+        float r2 = dot(nd, nd);
+        float nz = sqrt(max(0.0, 1.0 - r2));
+        // Authentic spherical magnifying refraction + RGB chromatic dispersion!
+        float refractMag = 0.42 + 0.48 * nz;
+        float2 disp = nd * (refractMag - 1.0) * rad * float2(1.0 / aspect, 1.0);
+
+        float2 uvR = float2(((UV.x + disp.x * 1.06) - 0.5) * scaleX + 0.5, UV.y + disp.y * 1.06);
+        float2 uvG = float2(((UV.x + disp.x * 1.00) - 0.5) * scaleX + 0.5, UV.y + disp.y * 1.00);
+        float2 uvB = float2(((UV.x + disp.x * 0.94) - 0.5) * scaleX + 0.5, UV.y + disp.y * 0.94);
+
+        float cr = (uvR.x >= 0.0 && uvR.x <= 1.0 && uvR.y >= 0.0 && uvR.y <= 1.0) ? Texture2DSample(MainTex, MainTexSampler, uvR).r : 0.0;
+        float cg = (uvG.x >= 0.0 && uvG.x <= 1.0 && uvG.y >= 0.0 && uvG.y <= 1.0) ? Texture2DSample(MainTex, MainTexSampler, uvG).g : 0.0;
+        float cb = (uvB.x >= 0.0 && uvB.x <= 1.0 && uvB.y >= 0.0 && uvB.y <= 1.0) ? Texture2DSample(MainTex, MainTexSampler, uvB).b : 0.0;
+
+        float3 glassCol = float3(cr, cg, cb) * 1.28 + float3(0.04, 0.08, 0.14);
+        // Glossy specular dome highlight + fresnel crystal rim!
+        float3 norm = float3(nd.x, nd.y, nz);
+        float3 lightDir = normalize(float3(-0.45, -0.52, 0.72));
+        float spec = pow(saturate(dot(norm, lightDir)), 36.0);
+        float fres = pow(1.0 - nz, 3.0);
+        glassCol += float3(1.15, 1.25, 1.45) * spec * 1.1 + float3(0.38, 0.72, 1.25) * fres * 0.85;
+        col = lerp(col, glassCol, smoothstep(rad, rad - 0.004, dist));
+    }
+}
+else if (m < 8.5)
+{
+    // MODE 8: ROTOZOOMER - Infinite 4K Spinning/Zooming Tiled Plane!
+    float ang = ParamA.x;
+    float zoom = ParamA.y;
+    float spiral = ParamA.z;
+    float2 p = (UV - 0.5) * float2(aspect, 1.0);
+    float r = length(p);
+    float a = ang + r * spiral;
+    float ca = cos(a), sa = sin(a);
+    float2 rp = float2(p.x * ca - p.y * sa, p.x * sa + p.y * ca) * zoom;
+    float2 tuv = frac(rp + 0.5 + float2(Time * 0.12, Time * 0.08));
+    col = Texture2DSample(MainTex, MainTexSampler, tuv).rgb;
+    col *= (1.08 + Bass * 0.28);
+    // Subtle deep-center radial vignette
+    col *= (1.0 - 0.22 * r * r);
+}
+else if (m < 9.5)
+{
+    // MODE 9: PLASMA - 4K HDR Multi-Octave Interference Waves!
+    float2 p = (UV - 0.5) * float2(aspect, 1.0) * 3.1;
+    float v = sin(p.x * 1.8 + Time * 1.45);
+    v += sin(p.y * 2.1 - Time * 1.25);
+    v += sin((p.x + p.y) * 1.55 + Time * 0.95);
+    float2 c1 = p + float2(sin(Time * 0.65) * 1.6, cos(Time * 0.82) * 1.4);
+    float2 c2 = p + float2(cos(Time * 0.52) * 1.8, sin(Time * 0.91) * 1.5);
+    v += sin(length(c1) * 3.2 - Time * 2.6);
+    v += cos(length(c2) * 2.7 + Time * 2.1);
+    v = v * 0.2 + 0.5;
+
+    float ph = ParamA.x * 6.28318 + v * 6.0 + Bass * 0.35;
+    float3 pal1 = 0.5 + 0.5 * cos(ph + float3(0.0, 1.85, 3.65));
+    float3 pal2 = 0.5 + 0.5 * sin(ph * 1.15 + float3(0.4, 2.2, 4.4));
+    float blend = 0.5 + 0.5 * sin(Time * 0.45);
+    col = pow(saturate(lerp(pal1, pal2, blend)), 1.25) * (1.12 + Bass * 0.35);
+}
+else if (m < 10.5)
+{
+    // MODE 10: WATER - Mirror Spheres + Concentric Ripples + Flaming Sword Reflection!
+    float2 rippleCenter = float2(0.46, 0.52);
+    float2 dr = (UV - rippleCenter) * float2(aspect, 1.0);
+    float rDist = length(dr);
+    float wave = sin(rDist * 42.0 - Time * 5.2) * exp(-rDist * 1.8) * 0.0055 * (1.0 + Bass * 0.6);
+    float2 bgUV = saturate(UV + normalize(dr + 0.0001) * wave);
+    col = Texture2DSample(MainTex, MainTexSampler, bgUV).rgb;
+    // Shimmering caustic ring highlight on the dark blue water
+    col += float3(0.08, 0.20, 0.52) * saturate(sin(rDist * 38.0 - Time * 4.8)) * exp(-rDist * 2.8) * 0.16;
+
+    // Flaming Sword gliding smoothly across the top & reflected in the ripples below!
+    float swordX = ParamA.x;
+    float swordW = 0.72;
+    float swordH = 0.155;
+    float swordYTop = 0.12;
+
+    float2 suv = float2((UV.x - swordX) / swordW + 0.5, (UV.y - swordYTop) / swordH);
+    if (suv.x >= 0.0 && suv.x <= 1.0 && suv.y >= 0.0 && suv.y <= 1.0)
+    {
+        float4 sw = Texture2DSample(AuxTex, AuxTexSampler, suv);
+        col = lerp(col, sw.rgb * 1.35, sw.a);
+    }
+
+    // Rippling inverted water reflection of the flaming sword!
+    float refTop = 0.56;
+    float refH = 0.24;
+    float rxOff = sin(UV.y * 55.0 - Time * 6.5) * 0.018;
+    float2 ruv = float2(((UV.x + rxOff) - swordX) / swordW + 0.5, 1.0 - (UV.y - refTop) / refH);
+    if (ruv.x >= 0.0 && ruv.x <= 1.0 && ruv.y >= 0.0 && ruv.y <= 1.0)
+    {
+        float4 swR = Texture2DSample(AuxTex, AuxTexSampler, ruv);
+        float rippleMask = 0.45 + 0.55 * sin(UV.y * 95.0 - Time * 8.0);
+        col += swR.rgb * swR.a * 0.58 * rippleMask * (1.0 - (UV.y - refTop) / refH);
+    }
+}
+else if (m < 11.5)
+{
+    // MODE 11: JPLOGO - Ice Kingdom Valkyrie Rubber Jelly Drop & Wobble!
+    float dropY = ParamA.x;
+    float wobbleAmp = ParamA.y;
+    float wobblePhase = ParamA.z;
+    float imgAspect = 744.0 / 960.0;
+    float scaleX = aspect / imgAspect;
+
+    // Per-scanline elastic jelly wave + vertical squash/stretch!
+    float yNorm = UV.y + dropY;
+    float jellyX = sin(yNorm * 9.5 + wobblePhase) * wobbleAmp * (1.0 - saturate(yNorm) * 0.35);
+    float squashY = 1.0 + cos(wobblePhase) * wobbleAmp * 0.85;
+    float2 tuv = float2((UV.x - 0.5 + jellyX) * scaleX + 0.5, (yNorm - 0.5) / squashY + 0.5);
+
+    if (tuv.x >= 0.0 && tuv.x <= 1.0 && tuv.y >= 0.0 && tuv.y <= 1.0)
+    {
+        col = Texture2DSample(MainTex, MainTexSampler, tuv).rgb * 1.10;
+        // Subtle glossy ice rim highlight
+        float edge = smoothstep(0.0, 0.018, tuv.x) * smoothstep(1.0, 0.982, tuv.x);
+        col *= edge;
+    }
+}
+else if (m < 12.5)
+{
+    // MODE 12: EndLogo - Iconic 3D Metallic FUTURE CREW Hex Nuts!
+    float imgAspect = 4.0 / 3.0;
+    float scaleX = aspect / imgAspect;
+    float2 tuv = float2((UV.x - 0.5) * scaleX + 0.5, UV.y);
+    // Twinkling stars behind the nuts
+    float2 st = float2(UV.x * aspect, UV.y) * 90.0;
+    float2 id = floor(st);
+    float h = frac(sin(dot(id, float2(127.1, 311.7))) * 43758.5453);
+    if (h > 0.975)
+    {
+        col = float3(0.75, 0.88, 1.0) * smoothstep(0.15, 0.01, length(frac(st) - 0.5)) * 0.85;
+    }
+    if (tuv.x >= 0.0 && tuv.x <= 1.0 && tuv.y >= 0.0 && tuv.y <= 1.0)
+    {
+        float3 nut = Texture2DSample(MainTex, MainTexSampler, tuv).rgb;
+        float mask = smoothstep(0.02, 0.09, max(nut.r, max(nut.g, nut.b)));
+        float glint = exp(-pow((UV.x - UV.y * 0.5 - frac(Time * 0.14) * 2.2 + 0.6) * 14.0, 2.0));
+        col = lerp(col, nut * 1.15 + float3(0.45, 0.72, 1.1) * glint * 0.45, mask);
+    }
+}
+else if (m < 13.5)
+{
+    // MODE 13: Backdrop Texture (U2A Twilight Canyon / Comanche Sky)
+    col = Texture2DSample(MainTex, MainTexSampler, UV).rgb * 1.08;
+    float starAmt = ParamA.z;
+    if (starAmt > 0.05 && UV.y < 0.6)
+    {
+        float2 st = float2(UV.x * aspect, UV.y) * 105.0;
+        float2 id = floor(st);
+        float h = frac(sin(dot(id, float2(127.1, 311.7))) * 43758.5453);
+        if (h > 0.975)
+        {
+            col += smoothstep(0.14, 0.01, length(frac(st) - 0.5)) * float3(0.85, 0.92, 1.0) * starAmt * (1.0 - UV.y / 0.6);
+        }
+    }
+}
+else
+{
+    // MODE 14: Glenz 3D Reflective Brushed-Purple Checkerboard Floor (crisp 4K procedural!)
+    float2 tiles = floor(UV * float2(10.0, 8.0));
+    float chk = fmod(tiles.x + tiles.y, 2.0);
+    float brushed = 0.88 + 0.12 * sin((UV.x * 160.0 + UV.y * 160.0) + sin(UV.y * 40.0));
+    float3 darkTile  = float3(0.16, 0.10, 0.24) * brushed;
+    float3 lightTile = float3(0.38, 0.26, 0.52) * brushed;
+    col = lerp(darkTile, lightTile, chk) * (1.05 + Bass * 0.28);
+    // Metallic bevel border around floor slab
+    float2 bdist = min(UV, 1.0 - UV);
+    float rimLine = 1.0 - smoothstep(0.012, 0.028, min(bdist.x, bdist.y));
+    col = lerp(col, float3(0.45, 0.36, 0.68), rimLine * 0.75);
+    float edgeFade = smoothstep(0.0, 0.015, bdist.x) * smoothstep(0.0, 0.015, bdist.y);
+    col *= edgeFade;
+}
+
+col *= Fade;
+col = lerp(col, float3(1.8, 1.9, 2.1), saturate(Flash));
+return col;
+"""
+
+fx_custom = MEL.create_material_expression(m_fx, unreal.MaterialExpressionCustom, -350, 120)
+fx_custom.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+fx_custom.set_editor_property("code", SCREEN_FX_HLSL)
+
+fx_in_names = ("UV", "MainTex", "AuxTex", "Mode", "Time", "GlobalTime", "Bass", "Mid", "Fade", "Flash", "ParamA", "ParamB")
+fx_inputs = []
+for nm in fx_in_names:
+    inp = unreal.CustomInput()
+    inp.set_editor_property("input_name", nm)
+    fx_inputs.append(inp)
+fx_custom.set_editor_property("inputs", fx_inputs)
+
+MEL.connect_material_expressions(fx_uv, "", fx_custom, "UV")
+MEL.connect_material_expressions(fx_mtex, "", fx_custom, "MainTex")
+MEL.connect_material_expressions(fx_atex, "", fx_custom, "AuxTex")
+MEL.connect_material_expressions(fx_mode, "", fx_custom, "Mode")
+MEL.connect_material_expressions(fx_time, "", fx_custom, "Time")
+MEL.connect_material_expressions(fx_gtime, "", fx_custom, "GlobalTime")
+MEL.connect_material_expressions(fx_bass, "", fx_custom, "Bass")
+MEL.connect_material_expressions(fx_mid, "", fx_custom, "Mid")
+MEL.connect_material_expressions(fx_fade, "", fx_custom, "Fade")
+MEL.connect_material_expressions(fx_flash, "", fx_custom, "Flash")
+MEL.connect_material_expressions(fx_pa, "", fx_custom, "ParamA")
+MEL.connect_material_expressions(fx_pb, "", fx_custom, "ParamB")
+
+MEL.connect_material_property(fx_custom, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+
+MEL.recompile_material(m_fx)
+EAL.save_asset("/Game/Materials/M_SR_ScreenFX")
+
+
+# ---------------------------------------------------------------------------
+# 6. Create clean empty startup map /Game/Maps/SecondReality
+# ---------------------------------------------------------------------------
+print("Creating /Game/Maps/SecondReality...")
+level_subsys = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+level_subsys.new_level("/Game/Maps/SecondReality")
+level_subsys.save_current_level()
+
+print("ALL UE 5.8 MATERIALS AND MAP GENERATED SUCCESSFULLY!")
