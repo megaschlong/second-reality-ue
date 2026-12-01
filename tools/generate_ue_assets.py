@@ -187,61 +187,80 @@ EAL.save_asset("/Game/Materials/M_SR_InstancedOrb")
 
 
 # ---------------------------------------------------------------------------
-# 4. M_SR_PlasmaCube (Live 4K Animated Plasma on 3D Beveled Cube!)
+# 4. M_SR_PlasmaCube (Authentic PLZPART/PLZFILL.C Per-Face Dominant Plasma!)
 # ---------------------------------------------------------------------------
 print("Creating M_SR_PlasmaCube...")
 m_pcube = create_or_open_material("M_SR_PlasmaCube")
-m_pcube.set_editor_property("two_sided", True)
+m_pcube.set_editor_property("two_sided", False)
 
-pc_uv = MEL.create_material_expression(m_pcube, unreal.MaterialExpressionTextureCoordinate, -650, -180)
-pc_t = make_scalar_param(m_pcube, "Time", 0.0, -650, -40)
-pc_b = make_scalar_param(m_pcube, "Bass", 0.0, -650, 80)
-pc_p = make_scalar_param(m_pcube, "PalettePhase", 0.0, -650, 200)
+pc_uv = MEL.create_material_expression(m_pcube, unreal.MaterialExpressionTextureCoordinate, -650, -240)
+pc_vc = MEL.create_material_expression(m_pcube, unreal.MaterialExpressionVertexColor, -650, -120)
+pc_t = make_scalar_param(m_pcube, "Time", 0.0, -650, 0)
+pc_b = make_scalar_param(m_pcube, "Bass", 0.0, -650, 120)
+pc_p = make_scalar_param(m_pcube, "PalettePhase", 0.0, -650, 240)
 
 pc_custom = MEL.create_material_expression(m_pcube, unreal.MaterialExpressionCustom, -320, 0)
 pc_custom.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
 pc_custom.set_editor_property("code", """
+// Authentic PLZPART/PLZFILL.C swirling plasma texture with ZERO edge border frame
+// and exact per-face-pair dominant color ramps (selected by VertexColor R/G/B)!
 float2 p = UV * 2.0 - 1.0;
-float v = sin(p.x * 4.5 + Time * 1.9);
-v += sin(p.y * 5.2 - Time * 1.5);
-v += sin((p.x + p.y) * 4.0 + Time * 1.2);
-float cx = p.x + 0.55 * sin(Time * 0.85);
-float cy = p.y + 0.55 * cos(Time * 1.15);
-v += sin(sqrt(cx*cx + cy*cy + 0.05) * 9.5 - Time * 3.1);
-v = v * 0.25 + 0.5;
+float faceShift = VC.r * 0.0 + VC.g * 1.9 + VC.b * 3.7;
+float v = sin(p.x * 3.8 + Time * 1.7 + faceShift);
+v += sin(p.y * 4.4 - Time * 1.4 - faceShift * 0.7);
+v += sin((p.x + p.y) * 3.4 + Time * 1.15);
+float cx = p.x + 0.52 * sin(Time * 0.85 + faceShift);
+float cy = p.y + 0.52 * cos(Time * 1.10 - faceShift);
+v += sin(sqrt(cx * cx + cy * cy + 0.06) * 8.2 - Time * 2.8);
+float u = saturate(v * 0.25 + 0.5);
+// Deepen valleys to rich black/shadow like original 64-entry VGA ramps
+float t = pow(u, 1.25);
 
-float ph = PalettePhase * 6.28318 + v * 5.2 + Bass * 0.45;
-float3 col;
-col.r = 0.5 + 0.5 * sin(ph + 0.0);
-col.g = 0.5 + 0.5 * sin(ph + 2.05);
-col.b = 0.5 + 0.5 * sin(ph + 4.10);
-col = pow(saturate(col), 1.35);
+// Pair 0 (VC.r): must-sini-valk — Black -> Deep Cobalt Blue -> Electric Ice-White
+float3 colBlue = (t < 0.5)
+    ? lerp(float3(0.002, 0.004, 0.012), float3(0.015, 0.075, 0.92), t * 2.0)
+    : lerp(float3(0.015, 0.075, 0.92),  float3(0.82,  0.92,  1.00), (t - 0.5) * 2.0);
 
-// Glowing metallic edge frame around each cube face
-float edge = max(abs(p.x), abs(p.y));
-float border = smoothstep(0.91, 0.99, edge);
-col = lerp(col, float3(0.75, 0.92, 1.35), border * 0.85);
-return col * (1.05 + Bass * 0.45);
+// Pair 1 (VC.g): must-pun-kelt — Black -> Deep Crimson Red -> Blazing Gold-Orange
+float3 colFire = (t < 0.5)
+    ? lerp(float3(0.010, 0.002, 0.002), float3(0.92, 0.035, 0.008), t * 2.0)
+    : lerp(float3(0.92,  0.035, 0.008), float3(1.00, 0.78,  0.035), (t - 0.5) * 2.0);
+
+// Pair 2 (VC.b): must-orans-viol — Black -> Deep Plum-Violet -> Vibrant Emerald-Teal
+float3 colPlum = (t < 0.5)
+    ? lerp(float3(0.008, 0.002, 0.010), float3(0.38, 0.018, 0.28), t * 2.0)
+    : lerp(float3(0.38,  0.018, 0.28),  float3(0.04, 0.88,  0.26), (t - 0.5) * 2.0);
+
+float3 col = colBlue * VC.r + colFire * VC.g + colPlum * VC.b;
+return col * (0.95 + Bass * 0.25);
 """)
 pc_inputs = []
-for nm in ("UV", "Time", "Bass", "PalettePhase"):
+for nm in ("UV", "VC", "Time", "Bass", "PalettePhase"):
     inp = unreal.CustomInput()
     inp.set_editor_property("input_name", nm)
     pc_inputs.append(inp)
 pc_custom.set_editor_property("inputs", pc_inputs)
 
 MEL.connect_material_expressions(pc_uv, "", pc_custom, "UV")
+MEL.connect_material_expressions(pc_vc, "", pc_custom, "VC")
 MEL.connect_material_expressions(pc_t, "", pc_custom, "Time")
 MEL.connect_material_expressions(pc_b, "", pc_custom, "Bass")
 MEL.connect_material_expressions(pc_p, "", pc_custom, "PalettePhase")
 
-pc_met = MEL.create_material_expression(m_pcube, unreal.MaterialExpressionConstant, -300, 200)
-pc_met.set_editor_property("r", 0.48)
-pc_rgh = MEL.create_material_expression(m_pcube, unreal.MaterialExpressionConstant, -300, 280)
-pc_rgh.set_editor_property("r", 0.16)
+# Subtle emissive scale (0.38) so PBR directional face shading (PLZPART shadepal) clearly distinguishes tumbling faces!
+pc_em_scale = MEL.create_material_expression(m_pcube, unreal.MaterialExpressionConstant, -300, 120)
+pc_em_scale.set_editor_property("r", 0.38)
+pc_em_mul = MEL.create_material_expression(m_pcube, unreal.MaterialExpressionMultiply, -150, 90)
+MEL.connect_material_expressions(pc_custom, "", pc_em_mul, "A")
+MEL.connect_material_expressions(pc_em_scale, "", pc_em_mul, "B")
+
+pc_met = MEL.create_material_expression(m_pcube, unreal.MaterialExpressionConstant, -300, 220)
+pc_met.set_editor_property("r", 0.08)
+pc_rgh = MEL.create_material_expression(m_pcube, unreal.MaterialExpressionConstant, -300, 300)
+pc_rgh.set_editor_property("r", 0.42)
 
 MEL.connect_material_property(pc_custom, "", unreal.MaterialProperty.MP_BASE_COLOR)
-MEL.connect_material_property(pc_custom, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+MEL.connect_material_property(pc_em_mul, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
 MEL.connect_material_property(pc_met, "", unreal.MaterialProperty.MP_METALLIC)
 MEL.connect_material_property(pc_rgh, "", unreal.MaterialProperty.MP_ROUGHNESS)
 
@@ -618,20 +637,18 @@ else if (m < 7.5)
 }
 else if (m < 8.5)
 {
-    // MODE 8: ROTOZOOMER - Infinite 4K Spinning/Zooming Tiled Plane!
+    // MODE 8: ROTOZOOMER - Crisp, Artifact-Free Infinite 4K Spinning/Zooming Tiled Plane!
+    // Pure affine rotation + zoom with continuous wrapped UVs (no frac discontinuity, full trilinear mipmaps!)
     float ang = ParamA.x;
     float zoom = ParamA.y;
-    float spiral = ParamA.z;
     float2 p = (UV - 0.5) * float2(aspect, 1.0);
     float r = length(p);
-    float a = ang + r * spiral;
-    float ca = cos(a), sa = sin(a);
+    float ca = cos(ang), sa = sin(ang);
     float2 rp = float2(p.x * ca - p.y * sa, p.x * sa + p.y * ca) * zoom;
-    float2 tuv = frac(rp + 0.5 + float2(Time * 0.12, Time * 0.08));
+    float2 tuv = rp + 0.5 + float2(Time * 0.12, Time * 0.08);
     col = Texture2DSample(MainTex, MainTexSampler, tuv).rgb;
-    col *= (1.08 + Bass * 0.28);
-    // Subtle deep-center radial vignette
-    col *= (1.0 - 0.22 * r * r);
+    col *= (1.06 + Bass * 0.22);
+    col *= (1.0 - 0.18 * r * r);
 }
 else if (m < 9.5)
 {
@@ -654,40 +671,18 @@ else if (m < 9.5)
 }
 else if (m < 10.5)
 {
-    // MODE 10: WATER - Mirror Spheres + Concentric Ripples + Flaming Sword Reflection!
-    float2 rippleCenter = float2(0.46, 0.52);
-    float2 dr = (UV - rippleCenter) * float2(aspect, 1.0);
-    float rDist = length(dr);
-    float wave = sin(rDist * 42.0 - Time * 5.2) * exp(-rDist * 1.8) * 0.0055 * (1.0 + Bass * 0.6);
-    float2 bgUV = saturate(UV + normalize(dr + 0.0001) * wave);
-    col = Texture2DSample(MainTex, MainTexSampler, bgUV).rgb;
-    // Shimmering caustic ring highlight on the dark blue water
-    col += float3(0.08, 0.20, 0.52) * saturate(sin(rDist * 38.0 - Time * 4.8)) * exp(-rDist * 2.8) * 0.16;
-
-    // Flaming Sword gliding smoothly across the top & reflected in the ripples below!
-    float swordX = ParamA.x;
-    float swordW = 0.72;
-    float swordH = 0.155;
-    float swordYTop = 0.12;
-
-    float2 suv = float2((UV.x - swordX) / swordW + 0.5, (UV.y - swordYTop) / swordH);
-    if (suv.x >= 0.0 && suv.x <= 1.0 && suv.y >= 0.0 && suv.y <= 1.0)
-    {
-        float4 sw = Texture2DSample(AuxTex, AuxTexSampler, suv);
-        col = lerp(col, sw.rgb * 1.35, sw.a);
-    }
-
-    // Rippling inverted water reflection of the flaming sword!
-    float refTop = 0.56;
-    float refH = 0.24;
-    float rxOff = sin(UV.y * 55.0 - Time * 6.5) * 0.018;
-    float2 ruv = float2(((UV.x + rxOff) - swordX) / swordW + 0.5, 1.0 - (UV.y - refTop) / refH);
-    if (ruv.x >= 0.0 && ruv.x <= 1.0 && ruv.y >= 0.0 && ruv.y <= 1.0)
-    {
-        float4 swR = Texture2DSample(AuxTex, AuxTexSampler, ruv);
-        float rippleMask = 0.45 + 0.55 * sin(UV.y * 95.0 - Time * 8.0);
-        col += swR.rgb * swR.a * 0.58 * rippleMask * (1.0 - (UV.y - refTop) / refH);
-    }
+    // MODE 10: WATER - Raytraced Mirror Spheres & Water with MIEKKA.SCI Sword Mapped Directly
+    // onto the Water Ripples, Chrome Face, Cheek, and Shoulder (WAT1..3.DAT 16-bit UV map)!
+    // Zero screen-wide ripple distortion and zero floating sword in front!
+    float3 bg = Texture2DSample(MainTex, MainTexSampler, UV).rgb;
+    float3 uvMask = Texture2DSample(AuxTex, AuxTexSampler, UV).rgb;
+    float surfMask = smoothstep(0.15, 0.65, uvMask.b);
+    float scrollOff = ParamA.x;
+    float swordU = uvMask.r * (158.0 / 720.0) + scrollOff;
+    float swordV = saturate(uvMask.g);
+    float4 sw = Texture2DSample(AuxTex2, AuxTex2Sampler, float2(swordU, swordV));
+    float blend = saturate(sw.a * surfMask);
+    col = lerp(bg, sw.rgb * (1.08 + Bass * 0.15), blend);
 }
 else if (m < 11.5)
 {

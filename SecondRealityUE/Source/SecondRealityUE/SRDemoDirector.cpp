@@ -245,7 +245,7 @@ void ASRDemoDirector::LoadAllAssets()
 		}
 	}
 
-	// Linear non-sRGB data textures for Forest 3D surface-mapped scroller (POS1..3 UV/mask + 4K O2.SCI font strip)
+	// Linear non-sRGB data textures for Forest & Water 3D surface-mapped scrollers (16-bit PF_FloatRGBA UV maps!)
 	if (UTexture2D* Tex = FSRTextureLoader::LoadPNGTexture(TEXT("Textures/forest_uv.png"), false, false))
 	{
 		Textures.Add(FName(TEXT("forest_uv")), Tex);
@@ -253,6 +253,14 @@ void ASRDemoDirector::LoadAllAssets()
 	if (UTexture2D* Tex = FSRTextureLoader::LoadPNGTexture(TEXT("Textures/forest_text.png"), false, true))
 	{
 		Textures.Add(FName(TEXT("forest_text")), Tex);
+	}
+	if (UTexture2D* Tex = FSRTextureLoader::LoadPNGTexture(TEXT("Textures/water_uv.png"), false, false))
+	{
+		Textures.Add(FName(TEXT("water_uv")), Tex);
+	}
+	if (UTexture2D* Tex = FSRTextureLoader::LoadPNGTexture(TEXT("Textures/water_sword_strip.png"), true, true))
+	{
+		Textures.Add(FName(TEXT("water_sword_strip")), Tex);
 	}
 
 	// Load all 21 credit thumbnails
@@ -327,8 +335,8 @@ void ASRDemoDirector::BuildStatic3DMeshes()
 		}
 	}
 
-	// 3. Plasma Cube 3D beveled monolith
-	BuildBeveledCube(PlasmaCubeMesh, 145.0f);
+	// 3. Plasma Cube 3D seamless solid cube (flush faces, zero protruding edges!)
+	BuildBeveledCube(PlasmaCubeMesh, 128.0f);
 	if (PlasmaCubeMatDyn)
 	{
 		PlasmaCubeMesh->SetMaterial(0, PlasmaCubeMatDyn);
@@ -456,53 +464,39 @@ void ASRDemoDirector::BuildBeveledCube(UProceduralMeshComponent* Comp, float Hal
 	TArray<FVector2D> UVs;
 	TArray<FColor> Cols;
 
-	// 6 crisp faces with full 0..1 UVs for live 4K plasma shader + slight subdivided grid for smooth specular
-	struct FFaceDef { FVector N, U, V; };
+	// Clean, flush 6-face solid cube with ZERO sticking-out edges and exact PLZPART/VECT.C face-pair IDs:
+	//  - Pair 0 (+X/-X): R=255 -> Black / Cobalt Blue / Ice White (must-sini-valk)
+	//  - Pair 1 (+Y/-Y): G=255 -> Black / Deep Crimson / Blazing Gold (must-pun-kelt)
+	//  - Pair 2 (+Z/-Z): B=255 -> Black / Deep Plum-Violet / Emerald Teal (must-orans-viol)
+	struct FFaceDef { FVector N, U, V; FColor PairMask; };
 	const FFaceDef Faces[6] = {
-		{ FVector( 1, 0, 0), FVector( 0, 1, 0), FVector(0, 0, 1) },
-		{ FVector(-1, 0, 0), FVector( 0,-1, 0), FVector(0, 0, 1) },
-		{ FVector( 0, 1, 0), FVector(-1, 0, 0), FVector(0, 0, 1) },
-		{ FVector( 0,-1, 0), FVector( 1, 0, 0), FVector(0, 0, 1) },
-		{ FVector( 0, 0, 1), FVector( 0, 1, 0), FVector(-1, 0, 0) },
-		{ FVector( 0, 0,-1), FVector( 0, 1, 0), FVector( 1, 0, 0) },
+		{ FVector( 1, 0, 0), FVector( 0, 1, 0), FVector(0, 0, 1), FColor(255,   0,   0, 255) },
+		{ FVector(-1, 0, 0), FVector( 0,-1, 0), FVector(0, 0, 1), FColor(255,   0,   0, 255) },
+		{ FVector( 0, 1, 0), FVector(-1, 0, 0), FVector(0, 0, 1), FColor(  0, 255,   0, 255) },
+		{ FVector( 0,-1, 0), FVector( 1, 0, 0), FVector(0, 0, 1), FColor(  0, 255,   0, 255) },
+		{ FVector( 0, 0, 1), FVector( 0, 1, 0), FVector(-1, 0, 0), FColor( 0,   0, 255, 255) },
+		{ FVector( 0, 0,-1), FVector( 0, 1, 0), FVector( 1, 0, 0), FColor( 0,   0, 255, 255) },
 	};
 
-	const int32 Sub = 6;
 	for (int32 fi = 0; fi < 6; ++fi)
 	{
 		const FFaceDef& F = Faces[fi];
 		const int32 Base = Verts.Num();
-		for (int32 y = 0; y <= Sub; ++y)
-		{
-			const float fy = (float)y / (float)Sub;
-			const float sy = (fy * 2.0f - 1.0f);
-			for (int32 x = 0; x <= Sub; ++x)
-			{
-				const float fx = (float)x / (float)Sub;
-				const float sx = (fx * 2.0f - 1.0f);
-				// Subtle pillowed bevel at edges so specular light catches every edge of the cube!
-				const float Edge = FMath::Max(FMath::Abs(sx), FMath::Abs(sy));
-				const float Bevel = 1.0f - 0.07f * FMath::Pow(Edge, 6.0f);
-				FVector P = (F.N * Bevel + F.U * sx + F.V * sy) * HalfSize;
-				FVector N = (F.N + (F.U * sx + F.V * sy) * (0.25f * FMath::Pow(Edge, 4.0f))).GetSafeNormal();
-				Verts.Add(P);
-				Norms.Add(N);
-				UVs.Add(FVector2D(fx, 1.0f - fy));
-				Cols.Add(FColor::White);
-			}
-		}
-		for (int32 y = 0; y < Sub; ++y)
-		{
-			for (int32 x = 0; x < Sub; ++x)
-			{
-				const int32 I00 = Base + y * (Sub + 1) + x;
-				const int32 I10 = I00 + 1;
-				const int32 I01 = I00 + (Sub + 1);
-				const int32 I11 = I01 + 1;
-				Tris.Add(I00); Tris.Add(I01); Tris.Add(I11);
-				Tris.Add(I00); Tris.Add(I11); Tris.Add(I10);
-			}
-		}
+		const FVector P00 = (F.N - F.U - F.V) * HalfSize;
+		const FVector P10 = (F.N + F.U - F.V) * HalfSize;
+		const FVector P01 = (F.N - F.U + F.V) * HalfSize;
+		const FVector P11 = (F.N + F.U + F.V) * HalfSize;
+
+		Verts.Add(P00); Verts.Add(P10); Verts.Add(P01); Verts.Add(P11);
+		Norms.Add(F.N); Norms.Add(F.N); Norms.Add(F.N); Norms.Add(F.N);
+		UVs.Add(FVector2D(0.0f, 1.0f));
+		UVs.Add(FVector2D(1.0f, 1.0f));
+		UVs.Add(FVector2D(0.0f, 0.0f));
+		UVs.Add(FVector2D(1.0f, 0.0f));
+		Cols.Add(F.PairMask); Cols.Add(F.PairMask); Cols.Add(F.PairMask); Cols.Add(F.PairMask);
+
+		Tris.Add(Base + 0); Tris.Add(Base + 2); Tris.Add(Base + 3);
+		Tris.Add(Base + 0); Tris.Add(Base + 3); Tris.Add(Base + 1);
 	}
 
 	Comp->CreateMeshSection(0, Verts, Tris, Norms, UVs, Cols, TArray<FProcMeshTangent>(), false);
@@ -1212,8 +1206,9 @@ void ASRDemoDirector::UpdateScene_Rotozoomer(double LocalT, float Bass, float Mi
 	if (!ScreenFXMat) return;
 	const float T = (float)LocalT;
 	const float Angle = T * 1.15f + FMath::Sin(T * 0.65f) * 1.6f;
-	const float Zoom = 1.65f + 1.25f * FMath::Sin(T * 0.92f) + 0.45f * FMath::Cos(T * 1.85f) - Bass * 0.22f;
-	const float Spiral = FMath::Sin(T * 0.5f) * 0.14f;
+	const float Zoom = 1.65f + 1.25f * FMath::Sin(T * 0.92f) + 0.45f * FMath::Cos(T * 1.85f) - Bass * 0.16f;
+	// Pure crisp affine rotozoomer (no spiral distortion; mipmapped trilinear lens_face + FXAA = zero blur!)
+	const float Spiral = 0.0f;
 	const float FadeOut = FMath::Clamp((float)((38.76 - LocalT) / 1.0), 0.0f, 1.0f);
 	const float EntryFlash = FMath::Exp(-T * 5.0f) * 0.65f;
 
@@ -1253,7 +1248,7 @@ void ASRDemoDirector::UpdateScene_PlasmaCube(double LocalT, float Bass, float Mi
 	const float T = (float)LocalT;
 	const float Fade = FMath::Min(FMath::Clamp(T / 0.8f, 0.0f, 1.0f), FMath::Clamp((float)((29.53 - LocalT) / 1.0), 0.0f, 1.0f));
 
-	DemoCamera->SetWorldLocationAndRotation(FVector(-560.0f, 0.0f, 45.0f), FRotator(-4.5f, 0.0f, 0.0f));
+	DemoCamera->SetWorldLocationAndRotation(FVector(-620.0f, 0.0f, 45.0f), FRotator(-4.2f, 0.0f, 0.0f));
 	DemoCamera->SetFieldOfView(56.0f);
 	PositionScreenBackdrop(12000.0f, 56.0f);
 
@@ -1265,8 +1260,8 @@ void ASRDemoDirector::UpdateScene_PlasmaCube(double LocalT, float Bass, float Mi
 		ScreenFXMat->SetScalarParameterValue(TEXT("Flash"), 0.0f);
 	}
 
-	const float Scale = (0.95f + Bass * 0.12f) * Fade;
-	const FVector CubePos(FMath::Sin(T * 0.8f) * 45.0f, FMath::Cos(T * 0.95f) * 70.0f, 20.0f + FMath::Sin(T * 1.4f) * 35.0f);
+	const float Scale = (0.95f + Bass * 0.08f) * Fade;
+	const FVector CubePos(FMath::Sin(T * 0.8f) * 38.0f, FMath::Cos(T * 0.95f) * 58.0f, 18.0f + FMath::Sin(T * 1.4f) * 28.0f);
 	const FRotator CubeRot(T * 52.0f, T * 74.0f, T * 38.0f);
 
 	PlasmaCubeMesh->SetWorldLocationAndRotation(CubePos, CubeRot);
@@ -1280,20 +1275,24 @@ void ASRDemoDirector::UpdateScene_PlasmaCube(double LocalT, float Bass, float Mi
 		PlasmaCubeMatDyn->SetScalarParameterValue(TEXT("PalettePhase"), T * 0.14f);
 	}
 
-	KeyLight->SetIntensity(3.5f);
-	AccentLightA->SetWorldLocation(FVector(-250.0f, FMath::Cos(T * 1.5f) * 280.0f, 220.0f));
-	AccentLightA->SetLightColor(FLinearColor(0.2f, 0.85f, 1.0f));
-	AccentLightA->SetIntensity(20000.0f);
-	AccentLightB->SetWorldLocation(FVector(-200.0f, FMath::Sin(T * 1.3f) * -280.0f, -150.0f));
-	AccentLightB->SetLightColor(FLinearColor(1.0f, 0.25f, 0.75f));
-	AccentLightB->SetIntensity(18000.0f);
+	KeyLight->SetIntensity(4.5f);
+	KeyLight->SetLightColor(FLinearColor(1.0f, 0.98f, 0.95f));
+	KeyLight->SetRelativeRotation(FRotator(-28.0f, -38.0f, 0.0f));
+	FillLight->SetIntensity(0.6f);
+	AccentLightA->SetIntensity(0.0f);
+	AccentLightB->SetIntensity(0.0f);
 }
 
 void ASRDemoDirector::UpdateScene_Dots(double LocalT, float Bass, float Mid)
 {
-	// 378.21s .. 415.13s (36.92s): Mini Vector Balls — 900 glowing 3D spheres morphing across 5 formations!
+	// 378.21s .. 415.13s (36.92s): Mini Vector Balls — 900 crisp retro low-res-pixel-sized dots morphing across 5 formations!
 	const float T = (float)LocalT;
 	const float Fade = FMath::Min(FMath::Clamp(T / 0.8f, 0.0f, 1.0f), FMath::Clamp((float)((36.92 - LocalT) / 1.0), 0.0f, 1.0f));
+
+	KeyLight->SetIntensity(0.15f);
+	FillLight->SetIntensity(0.0f);
+	AccentLightA->SetIntensity(0.0f);
+	AccentLightB->SetIntensity(0.0f);
 
 	const float OrbitA = T * 0.42f;
 	const FVector CamPos(-620.0f * FMath::Cos(OrbitA), -620.0f * FMath::Sin(OrbitA), 210.0f + FMath::Sin(T * 0.5f) * 65.0f);
@@ -1367,7 +1366,8 @@ void ASRDemoDirector::UpdateScene_Dots(double LocalT, float Bass, float Mid)
 		}
 	};
 
-	const float OrbScale = (0.115f + Bass * 0.028f) * Fade;
+	// 5x smaller crisp retro low-res-pixel-sized Mini Vector Balls (~2.3 cm diameter)
+	const float OrbScale = (0.023f + Bass * 0.005f) * Fade;
 	for (int32 i = 0; i < N; ++i)
 	{
 		const FVector P0 = EvalFormation(S0, i);
@@ -1390,7 +1390,8 @@ void ASRDemoDirector::UpdateScene_Dots(double LocalT, float Bass, float Mid)
 
 void ASRDemoDirector::UpdateScene_Water(double LocalT, float Bass, float Mid)
 {
-	// 415.13s .. 444.67s (29.54s): Iconic Raytraced Mirror Spheres + Rippling Water + Flaming Sword!
+	// 417.63s .. 447.17s (29.54s): Iconic Raytraced Mirror Spheres & Water with MIEKKA.SCI sword
+	// mapped directly onto the water ripples, chrome face, cheek, and shoulder via WAT1..3.DAT UV maps!
 	DemoCamera->SetWorldLocationAndRotation(FVector::ZeroVector, FRotator::ZeroRotator);
 	DemoCamera->SetFieldOfView(65.0f);
 	PositionScreenBackdrop(250.0f, 65.0f);
@@ -1398,21 +1399,27 @@ void ASRDemoDirector::UpdateScene_Water(double LocalT, float Bass, float Mid)
 	if (!ScreenFXMat) return;
 	const float T = (float)LocalT;
 	const float Fade = FMath::Min(FMath::Clamp(T / 1.2f, 0.0f, 1.0f), FMath::Clamp((float)((29.54 - LocalT) / 1.2), 0.0f, 1.0f));
-	// Flaming sword glides gracefully back and forth across the shimmering water!
-	const float SwordX = 0.50f + 0.32f * FMath::Sin(T * 0.42f - 0.6f);
+	// Authentic WATER/DEMO.PAS brief 1.8s pause on the mirror spheres, then smooth sword glide across all reflections!
+	// At ScrollOff = 0.78, visible window [0.78..1.00) U [0.00..0.00] is pure blank before the flaming tip enters at 0.028.
+	const double ScrollT = FMath::Max(0.0, LocalT - 1.8);
+	const float ScrollOff = FMath::Fmod((float)(0.78 + ScrollT * 0.036), 1.0f);
 
 	ScreenFXMat->SetScalarParameterValue(TEXT("Mode"), 10.0f);
 	ScreenFXMat->SetScalarParameterValue(TEXT("Time"), T);
 	ScreenFXMat->SetScalarParameterValue(TEXT("Fade"), Fade);
 	ScreenFXMat->SetScalarParameterValue(TEXT("Flash"), 0.0f);
-	ScreenFXMat->SetVectorParameterValue(TEXT("ParamA"), FLinearColor(SwordX, Bass, Mid, 0.0f));
+	ScreenFXMat->SetVectorParameterValue(TEXT("ParamA"), FLinearColor(ScrollOff, Bass, Mid, 0.0f));
 	if (TObjectPtr<UTexture2D>* Tex = Textures.Find(TEXT("water_bg")))
 	{
 		ScreenFXMat->SetTextureParameterValue(TEXT("MainTex"), *Tex);
 	}
-	if (TObjectPtr<UTexture2D>* Aux = Textures.Find(TEXT("water_sword")))
+	if (TObjectPtr<UTexture2D>* Aux = Textures.Find(TEXT("water_uv")))
 	{
 		ScreenFXMat->SetTextureParameterValue(TEXT("AuxTex"), *Aux);
+	}
+	if (TObjectPtr<UTexture2D>* Aux2 = Textures.Find(TEXT("water_sword_strip")))
+	{
+		ScreenFXMat->SetTextureParameterValue(TEXT("AuxTex2"), *Aux2);
 	}
 }
 
@@ -1610,8 +1617,10 @@ void ASRDemoDirector::CaptureVerificationScreenshotIfRequested()
 		{ 238.5, TEXT("sr_07d0_forest_pause.png") },
 		{ 251.5, TEXT("sr_07d_forest_mapped.png") },
 		{ 271.0, TEXT("sr_08_lens_crystal.png") },
+		{ 285.0, TEXT("sr_08b_rotozoomer.png") },
 		{ 327.5, TEXT("sr_09_plasma_4k.png") },
 		{ 364.5, TEXT("sr_10_plasma_cube.png") },
+		{ 392.0, TEXT("sr_10b_dots_mini.png") },
 		{ 430.5, TEXT("sr_11_water_sword.png") },
 		{ 460.5, TEXT("sr_12_comanche_3d.png") },
 		{ 527.5, TEXT("sr_13_u2e_city.png") },
