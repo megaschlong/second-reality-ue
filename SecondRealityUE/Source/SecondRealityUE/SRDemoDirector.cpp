@@ -88,12 +88,18 @@ ASRDemoDirector::ASRDemoDirector()
 	PostProcessComp->Settings.bOverride_MotionBlurAmount = true;
 	PostProcessComp->Settings.MotionBlurAmount = 0.0f;
 
+	GlenzJiggleRootA = CreateDefaultSubobject<USceneComponent>(TEXT("GlenzJiggleRootA"));
+	GlenzJiggleRootA->SetupAttachment(RootComp);
+
+	GlenzJiggleRootB = CreateDefaultSubobject<USceneComponent>(TEXT("GlenzJiggleRootB"));
+	GlenzJiggleRootB->SetupAttachment(RootComp);
+
 	GlenzCrystalA = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("GlenzCrystalA"));
-	GlenzCrystalA->SetupAttachment(RootComp);
+	GlenzCrystalA->SetupAttachment(GlenzJiggleRootA);
 	GlenzCrystalA->SetCastShadow(false);
 
 	GlenzCrystalB = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("GlenzCrystalB"));
-	GlenzCrystalB->SetupAttachment(RootComp);
+	GlenzCrystalB->SetupAttachment(GlenzJiggleRootB);
 	GlenzCrystalB->SetCastShadow(false);
 
 	GlenzFloorMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("GlenzFloorMesh"));
@@ -237,6 +243,16 @@ void ASRDemoDirector::LoadAllAssets()
 		{
 			Textures.Add(FName(S.Key), Tex);
 		}
+	}
+
+	// Linear non-sRGB data textures for Forest 3D surface-mapped scroller (POS1..3 UV/mask + 4K O2.SCI font strip)
+	if (UTexture2D* Tex = FSRTextureLoader::LoadPNGTexture(TEXT("Textures/forest_uv.png"), false, false))
+	{
+		Textures.Add(FName(TEXT("forest_uv")), Tex);
+	}
+	if (UTexture2D* Tex = FSRTextureLoader::LoadPNGTexture(TEXT("Textures/forest_text.png"), false, true))
+	{
+		Textures.Add(FName(TEXT("forest_text")), Tex);
 	}
 
 	// Load all 21 credit thumbnails
@@ -882,6 +898,25 @@ static float EvalDampedFloorBounceZ(float T, float StartHeight, float Gravity, f
 	return 0.0f;
 }
 
+static FVector EvalGlenzJiggleScale(float BouncePhase, float T, float Energy, float PhaseOffset)
+{
+	// Authentic GLENZ/MAIN.C world-space spring-jello physics (jelloa -= jello/20; xscale=yscale=120+jello/30; zscale=120-jello/30)
+	// Heavy vertical squash & horizontal bulge at floor impact (BouncePhase ~ 0 or 1), followed by
+	// lively damped harmonic jelly ringing through the entire bounce arc + cross-axis wobble!
+	const float ImpactSquash = FMath::Exp(-FMath::Min(BouncePhase, 1.0f - BouncePhase) * 14.0f) * 0.32f;
+	const float RingOsc = FMath::Exp(-BouncePhase * 1.85f) * FMath::Cos(BouncePhase * TWO_PI * 2.75f) * (0.34f + Energy * 0.10f);
+	const float ContinuousWobble = FMath::Sin(T * 10.5f + PhaseOffset) * 0.085f;
+	const float Jello = FMath::Clamp(RingOsc + ImpactSquash + ContinuousWobble, -0.38f, 0.44f);
+
+	// Independent cross-axis X/Y jelly slosh so the crystal feels super rubbery and alive from every angle!
+	const float CrossSlosh = FMath::Sin(T * 14.2f + PhaseOffset * 1.7f) * (0.09f + FMath::Abs(Jello) * 0.25f);
+	const float SZ = FMath::Clamp(1.0f - Jello, 0.56f, 1.44f);
+	const float BaseHoriz = 1.0f / FMath::Sqrt(SZ);
+	const float SX = BaseHoriz * (1.0f + CrossSlosh);
+	const float SY = BaseHoriz * (1.0f - CrossSlosh);
+	return FVector(SX, SY, SZ);
+}
+
 void ASRDemoDirector::UpdateScene_Glenz(double LocalT, float Bass, float Mid)
 {
 	// 116.50s .. 161.04s (44.54s) — Beat drop at LocalT = 7.62s!
@@ -928,25 +963,24 @@ void ASRDemoDirector::UpdateScene_Glenz(double LocalT, float Bass, float Mid)
 	AccentLightB->SetLightColor(FLinearColor(1.0f, 0.22f, 0.65f));
 	AccentLightB->SetIntensity(14000.0f * (1.0f + Mid * 0.5f));
 
-	// Richly colored, semi-transparent additive Glenz Crystal A (Electric Cobalt Blue / Deep Cyan)
-	// Enters on the exact 7.62s beat drop, bouncing crisply off the chessboard!
+	// Richly colored, semi-transparent, super-jiggly additive Glenz Crystal A (Electric Cobalt Blue / Deep Cyan)
+	// World-space jelly squash/stretch applied on GlenzJiggleRootA AFTER local rotation on GlenzCrystalA!
 	if (LocalT >= 7.2)
 	{
 		const float T = (float)(LocalT - 7.2);
 		const float Entry = FMath::Clamp(T / 0.9f, 0.0f, 1.0f);
 		const float BouncePhase = FMath::Fmod(T * 1.28f, 1.0f);
-		// Touches floor at Z = 96 cm, arcs cleanly up to Z = 195 cm (generous headroom inside 4K frame!)
-		const float BounceZ = 96.0f + 4.0f * BouncePhase * (1.0f - BouncePhase) * (95.0f + Bass * 20.0f);
+		const FVector JiggleScale = FMath::Lerp(FVector(1.0f), EvalGlenzJiggleScale(BouncePhase, T, Bass, 0.0f), Entry);
+		// Keep bottom of squashed crystal resting cleanly on floor Z=0!
+		const float BounceZ = 96.0f * JiggleScale.Z + 4.0f * BouncePhase * (1.0f - BouncePhase) * (95.0f + Bass * 20.0f);
 		const float DropOffset = (1.0f - Entry) * (1.0f - Entry) * 440.0f;
 		const float OrbitX = FMath::Cos(T * 0.80f) * 65.0f;
 		const float OrbitY = FMath::Sin(T * 0.96f) * 115.0f;
 
-		GlenzCrystalA->SetWorldLocationAndRotation(
-			FVector(OrbitX, OrbitY, BounceZ + DropOffset),
-			FRotator(T * 78.0f, T * 112.0f, T * 54.0f));
-		const float Impact = FMath::Max(0.0f, 1.0f - FMath::Min(BouncePhase, 1.0f - BouncePhase) / 0.12f);
-		const float Squash = 1.0f - 0.14f * Impact * Entry;
-		GlenzCrystalA->SetWorldScale3D(FVector(1.0f / FMath::Sqrt(Squash), 1.0f / FMath::Sqrt(Squash), Squash) * FadeOut);
+		GlenzJiggleRootA->SetWorldLocationAndRotation(FVector(OrbitX, OrbitY, BounceZ + DropOffset), FRotator::ZeroRotator);
+		GlenzJiggleRootA->SetWorldScale3D(JiggleScale * FadeOut);
+		GlenzCrystalA->SetRelativeLocationAndRotation(FVector::ZeroVector, FRotator(T * 78.0f, T * 112.0f, T * 54.0f));
+		GlenzCrystalA->SetRelativeScale3D(FVector(1.0f));
 		GlenzCrystalA->SetVisibility(true);
 		if (GlenzMatA)
 		{
@@ -954,24 +988,23 @@ void ASRDemoDirector::UpdateScene_Glenz(double LocalT, float Bass, float Mid)
 		}
 	}
 
-	// Second richly colored additive Glenz Crystal B (Ruby Crimson / Fiery Amber-Gold)
-	// Interpenetrates Shape A so their colors literally ADD together into glowing electric violet/orchid!
+	// Second richly colored, super-jiggly additive Glenz Crystal B (Ruby Crimson / Fiery Amber-Gold)
 	if (LocalT >= 15.0)
 	{
 		const float T = (float)(LocalT - 15.0);
 		const float Entry = FMath::Clamp(T / 1.0f, 0.0f, 1.0f);
 		const float BouncePhase = FMath::Fmod(T * 1.28f + 0.42f, 1.0f);
-		const float BounceZ = 86.0f + 4.0f * BouncePhase * (1.0f - BouncePhase) * (100.0f + Mid * 20.0f);
-		// Close intersecting figure-8 orbit so both translucent shapes visibly pass through each other & add!
+		const FVector JiggleScale = FMath::Lerp(FVector(1.0f), EvalGlenzJiggleScale(BouncePhase, T, Mid, 2.1f), Entry);
+		const float BounceZ = 86.0f * JiggleScale.Z + 4.0f * BouncePhase * (1.0f - BouncePhase) * (100.0f + Mid * 20.0f);
 		const float OrbitX = FMath::Cos(T * 0.80f + 1.8f) * 65.0f;
 		const float OrbitY = FMath::Sin(T * 0.96f + 1.4f) * 105.0f;
 
-		GlenzCrystalB->SetWorldLocationAndRotation(
+		GlenzJiggleRootB->SetWorldLocationAndRotation(
 			FVector(OrbitX, OrbitY, BounceZ + (1.0f - Entry) * (1.0f - Entry) * 440.0f),
-			FRotator(-T * 92.0f, T * 86.0f, -T * 68.0f));
-		const float Impact = FMath::Max(0.0f, 1.0f - FMath::Min(BouncePhase, 1.0f - BouncePhase) / 0.12f);
-		const float Squash = 1.0f - 0.14f * Impact * Entry;
-		GlenzCrystalB->SetWorldScale3D(FVector(1.0f / FMath::Sqrt(Squash), 1.0f / FMath::Sqrt(Squash), Squash) * FadeOut);
+			FRotator::ZeroRotator);
+		GlenzJiggleRootB->SetWorldScale3D(JiggleScale * FadeOut);
+		GlenzCrystalB->SetRelativeLocationAndRotation(FVector::ZeroVector, FRotator(-T * 92.0f, T * 86.0f, -T * 68.0f));
+		GlenzCrystalB->SetRelativeScale3D(FVector(1.0f));
 		GlenzCrystalB->SetVisibility(true);
 		if (GlenzMatB)
 		{
@@ -982,11 +1015,17 @@ void ASRDemoDirector::UpdateScene_Glenz(double LocalT, float Bass, float Mid)
 
 void ASRDemoDirector::UpdateScene_Tunneli(double LocalT, float Bass, float Mid)
 {
-	// 158.54s .. 173.31s (14.77s): Dotti-Tunneli — 1,600 glowing 3D neon spheres!
+	// 158.54s .. 173.31s (14.77s): Dotti-Tunneli — authentic TUNNELI/TUN10.PAS alternating bright/dark ring bands!
 	DemoCamera->SetWorldLocationAndRotation(FVector::ZeroVector, FRotator(0.0f, 0.0f, FMath::Sin((float)LocalT * 0.85f) * 28.0f));
 	DemoCamera->SetFieldOfView(72.0f);
 
-	const int32 NumRings = 44;
+	// Keep directional/point lights off so dark ring bands render genuinely dark against the black void!
+	KeyLight->SetIntensity(0.04f);
+	FillLight->SetIntensity(0.0f);
+	AccentLightA->SetIntensity(0.0f);
+	AccentLightB->SetIntensity(0.0f);
+
+	const int32 NumRings = 64;
 	const int32 DotsPerRing = 36;
 	const int32 TotalDots = NumRings * DotsPerRing;
 
@@ -999,14 +1038,19 @@ void ASRDemoDirector::UpdateScene_Tunneli(double LocalT, float Bass, float Mid)
 	}
 
 	const float Fade = FMath::Min(FMath::Clamp((float)(LocalT / 0.7), 0.0f, 1.0f), FMath::Clamp((float)((14.77 - LocalT) / 0.8), 0.0f, 1.0f));
-	const float Speed = 1350.0f;
-	const float RingSpacing = 95.0f;
+	const float Speed = 1450.0f;
+	const float RingSpacing = 72.0f;
 	const float MaxDepth = NumRings * RingSpacing;
+	const float ScrollRings = (float)LocalT * (Speed / RingSpacing);
 
 	for (int32 r = 0; r < NumRings; ++r)
 	{
-		const float RawZ = FMath::Fmod((float)r * RingSpacing - (float)LocalT * Speed, MaxDepth);
-		const float Depth = (RawZ < 0.0f) ? (RawZ + MaxDepth) : RawZ;
+		// Persistent WorldRingId travels continuously toward the camera with each physical ring!
+		const float RawRing = FMath::Fmod((float)r - ScrollRings, (float)NumRings);
+		const float WrappedRing = (RawRing < 0.0f) ? (RawRing + (float)NumRings) : RawRing;
+		const int32 WorldRingId = FMath::RoundToInt(WrappedRing + ScrollRings);
+
+		const float Depth = WrappedRing * RingSpacing;
 		const float ZNorm = Depth / MaxDepth; // 0=close, 1=far
 
 		// Iconic Second Reality snaking tunnel curve!
@@ -1015,11 +1059,19 @@ void ASRDemoDirector::UpdateScene_Tunneli(double LocalT, float Bass, float Mid)
 		const float Radius = 210.0f + FMath::Sin(ZNorm * 10.0f - (float)LocalT * 4.0f) * 26.0f + Bass * 22.0f;
 		const float RingTwist = (float)LocalT * 1.2f + ZNorm * 3.2f;
 
-		// Vivid depth-graded Second Reality neon palette (bright cyan/white near, electric violet/blue far)
-		const float Hue = FMath::Fmod(195.0f + ZNorm * 115.0f + (float)LocalT * 28.0f, 360.0f);
-		const FLinearColor Col = FLinearColor::MakeFromHSV8((uint8)(Hue * (255.0f / 360.0f)), 215, 255);
-		const float Brightness = FMath::Pow(1.0f - ZNorm, 1.35f) * (2.6f + Bass * 1.5f) * Fade;
-		const float DotScale = (0.095f + 0.06f * (1.0f - ZNorm) + Bass * 0.025f) * Fade;
+		// Authentic TUNNELI/TUN10.PAS alternating brightness bands:
+		// 6 bright icy silver-cyan rings alternating with 6 dramatically darker deep-indigo rings,
+		// plus subtle odd/even ring shading for crisp depth perception!
+		const bool bDarkBand = ((WorldRingId / 6) & 1) != 0;
+		const float OddStep = (WorldRingId & 1) ? 1.0f : 0.74f;
+		const float DepthAtten = FMath::Pow(1.0f - ZNorm, 1.55f);
+
+		const FLinearColor BrightCol(0.84f, 0.93f, 1.0f);
+		const FLinearColor DarkCol(0.22f, 0.34f, 0.58f);
+		const FLinearColor Col = bDarkBand ? DarkCol : BrightCol;
+		const float BandEmissive = bDarkBand ? 0.34f : 2.35f;
+		const float Brightness = DepthAtten * BandEmissive * OddStep * (1.0f + Bass * 0.45f) * Fade;
+		const float DotScale = (0.072f + 0.048f * (1.0f - ZNorm) + Bass * 0.015f) * (bDarkBand ? 0.88f : 1.05f) * Fade;
 
 		for (int32 d = 0; d < DotsPerRing; ++d)
 		{
@@ -1027,9 +1079,9 @@ void ASRDemoDirector::UpdateScene_Tunneli(double LocalT, float Bass, float Mid)
 			const FVector Pos(Depth + 60.0f, BendY + FMath::Cos(Ang) * Radius, BendZ + FMath::Sin(Ang) * Radius);
 			const int32 Idx = r * DotsPerRing + d;
 			OrbInstances->UpdateInstanceTransform(Idx, FTransform(FRotator::ZeroRotator, Pos, FVector(DotScale)), false, false, true);
-			OrbInstances->SetCustomDataValue(Idx, 0, Col.R, false);
-			OrbInstances->SetCustomDataValue(Idx, 1, Col.G, false);
-			OrbInstances->SetCustomDataValue(Idx, 2, Col.B, false);
+			OrbInstances->SetCustomDataValue(Idx, 0, Col.R * (bDarkBand ? 0.45f : 1.0f), false);
+			OrbInstances->SetCustomDataValue(Idx, 1, Col.G * (bDarkBand ? 0.45f : 1.0f), false);
+			OrbInstances->SetCustomDataValue(Idx, 2, Col.B * (bDarkBand ? 0.45f : 1.0f), false);
 			OrbInstances->SetCustomDataValue(Idx, 3, Brightness, false);
 		}
 	}
@@ -1082,21 +1134,32 @@ void ASRDemoDirector::UpdateScene_Panic(double LocalT, float Bass, float Mid)
 
 void ASRDemoDirector::UpdateScene_Forest(double LocalT, float Bass, float Mid)
 {
-	// 236.07s .. 265.60s (29.53s): Emerald Forest Hills + Curved Wave Scroller (drawn by SRHUD)!
+	// 236.07s .. 265.60s (29.53s): Emerald Raytraced Hills/Clouds with "ANOTHER WAY TO SCROLL"
+	// mapped directly onto the 3D surface contours (POS1..3.DAT UV map + foreground leaf occlusion)!
 	DemoCamera->SetWorldLocationAndRotation(FVector::ZeroVector, FRotator::ZeroRotator);
 	DemoCamera->SetFieldOfView(65.0f);
 	PositionScreenBackdrop(250.0f, 65.0f);
 
 	if (!ScreenFXMat) return;
 	const float Fade = FMath::Min(FMath::Clamp((float)(LocalT / 1.2), 0.0f, 1.0f), FMath::Clamp((float)((29.53 - LocalT) / 1.2), 0.0f, 1.0f));
+	// Smooth graceful scroll matching original FOREST/READ2.PAS speed across the 900px padded strip
+	const float ScrollOff = FMath::Fmod((float)(0.04 + LocalT * 0.036), 1.0f);
 	ScreenFXMat->SetScalarParameterValue(TEXT("Mode"), 6.0f);
 	ScreenFXMat->SetScalarParameterValue(TEXT("Time"), (float)LocalT);
 	ScreenFXMat->SetScalarParameterValue(TEXT("Fade"), Fade);
 	ScreenFXMat->SetScalarParameterValue(TEXT("Flash"), 0.0f);
-	ScreenFXMat->SetVectorParameterValue(TEXT("ParamA"), FLinearColor(Bass, Mid, 0.0f, 0.0f));
+	ScreenFXMat->SetVectorParameterValue(TEXT("ParamA"), FLinearColor(Bass, Mid, ScrollOff, 0.0f));
 	if (TObjectPtr<UTexture2D>* Tex = Textures.Find(TEXT("forest_hills")))
 	{
 		ScreenFXMat->SetTextureParameterValue(TEXT("MainTex"), *Tex);
+	}
+	if (TObjectPtr<UTexture2D>* Tex = Textures.Find(TEXT("forest_uv")))
+	{
+		ScreenFXMat->SetTextureParameterValue(TEXT("AuxTex"), *Tex);
+	}
+	if (TObjectPtr<UTexture2D>* Tex = Textures.Find(TEXT("forest_text")))
+	{
+		ScreenFXMat->SetTextureParameterValue(TEXT("AuxTex2"), *Tex);
 	}
 }
 
@@ -1529,7 +1592,10 @@ void ASRDemoDirector::CaptureVerificationScreenshotIfRequested()
 		{ 118.0, TEXT("sr_05a_glenz_bounce.png") },
 		{ 140.5, TEXT("sr_05_glenz_crystals.png") },
 		{ 167.5, TEXT("sr_06_tunneli_dots.png") },
-		{ 184.5, TEXT("sr_07_techno_circles.png") },
+		{ 184.5, TEXT("sr_07a_techno_circles.png") },
+		{ 200.5, TEXT("sr_07b_techno_flower.png") },
+		{ 222.0, TEXT("sr_07c_panic_color.png") },
+		{ 244.5, TEXT("sr_07d_forest_mapped.png") },
 		{ 271.0, TEXT("sr_08_lens_crystal.png") },
 		{ 327.5, TEXT("sr_09_plasma_4k.png") },
 		{ 364.5, TEXT("sr_10_plasma_cube.png") },

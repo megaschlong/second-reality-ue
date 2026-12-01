@@ -260,6 +260,7 @@ m_fx.set_editor_property("two_sided", True)
 fx_uv = MEL.create_material_expression(m_fx, unreal.MaterialExpressionTextureCoordinate, -800, -420)
 fx_mtex = make_tex_obj_param(m_fx, "MainTex", -800, -300)
 fx_atex = make_tex_obj_param(m_fx, "AuxTex", -800, -160)
+fx_atex2 = make_tex_obj_param(m_fx, "AuxTex2", -800, -90)
 fx_mode = make_scalar_param(m_fx, "Mode", 0.0, -800, -20)
 fx_time = make_scalar_param(m_fx, "Time", 0.0, -800, 70)
 fx_gtime = make_scalar_param(m_fx, "GlobalTime", 0.0, -800, 160)
@@ -430,47 +431,72 @@ else if (m < 3.5)
 }
 else if (m < 4.5)
 {
-    // MODE 4: TECHNO - Interference Moire Circles (Phase 0) & Kaleidoscope Bars (Phase 1)
+    // MODE 4: TECHNO - Authentic Optical Interference Moire Circles (Phase 0)
+    // and Multi-Plane Overlapping Interference Flower Rosette (Phase 1, exact TECHNO/KOE.C!)
     float phase = ParamA.x;
     float2 p = (UV - 0.5) * float2(aspect, 1.0);
     if (phase < 0.5)
     {
-        // Iconic Psi Techno Concentric Moire Interference Circles!
-        float2 c1 = float2(sin(Time * 1.25) * 0.38, cos(Time * 0.95) * 0.26);
-        float2 c2 = float2(cos(Time * 1.45 + 1.2) * 0.36, sin(Time * 1.15) * 0.28);
-        float2 c3 = float2(sin(Time * 0.72 + 2.4) * 0.24, cos(Time * 1.65) * 0.20);
-        float freq = 58.0 + sin(Time * 0.8) * 14.0 + Bass * 8.0;
-        float w1 = sin(length(p - c1) * freq - Time * 7.5);
-        float w2 = sin(length(p - c2) * freq - Time * 7.5);
-        float w3 = sin(length(p - c3) * (freq * 0.75) + Time * 5.0);
-        float moire = (w1 * w2) * 0.75 + w3 * 0.25;
-        float bands = smoothstep(-0.15, 0.15, moire);
-        float glow = exp(-abs(moire) * 7.0);
-        float3 colA = float3(0.03, 0.05, 0.16);
-        float3 colB = lerp(float3(0.15, 0.78, 1.15), float3(0.85, 0.32, 1.15), 0.5 + 0.5 * sin(Time * 1.3 + length(p) * 3.0));
-        col = lerp(colA, colB, bands) + float3(0.65, 0.92, 1.35) * glow * (0.45 + Bass * 0.85);
+        // Phase A: Crisp dual-layer concentric circle optical moire interference (TECHNO/KOEB.ASM)
+        float2 c1 = float2(sin(Time * 1.15) * 0.30, cos(Time * 0.90) * 0.22);
+        float2 c2 = float2(cos(Time * 1.35 + 1.1) * 0.28, sin(Time * 1.05) * 0.24);
+        // Per-scanline horizontal sine wobble on the second grating (KOEB.ASM sinuspower)
+        float2 p2 = p + float2(sin(UV.y * 26.0 + Time * 4.5) * 0.045, 0.0);
+        float freq = 96.0 + sin(Time * 0.75) * 18.0 + Bass * 6.0;
+        float r1 = smoothstep(-0.08, 0.08, sin(length(p - c1) * freq - Time * 9.0));
+        float r2 = smoothstep(-0.08, 0.08, sin(length(p2 - c2) * freq - Time * 9.0));
+        float r3 = smoothstep(-0.08, 0.08, sin(length(p - c1 * 0.5) * (freq * 0.5) + Time * 5.0));
+        float xor12 = abs(r1 - r2);
+        float sum123 = (r1 + r2 + r3) / 3.0;
+        float3 darkBg = float3(0.015, 0.012, 0.045);
+        float3 palLo  = float3(0.32, 0.24, 0.52);
+        float3 palHi  = lerp(float3(0.76, 0.64, 0.96), float3(0.35, 0.88, 1.18), 0.5 + 0.5 * sin(Time * 1.1 + length(p) * 2.5));
+        col = lerp(darkBg, lerp(palLo, palHi, sum123), xor12 * 0.82 + sum123 * 0.28);
+        col *= (1.0 + Bass * 0.42);
     }
     else
     {
-        // Phase B: Kaleidoscope Rotating Geometric Octagon & Radial Strobe Bars!
+        // Phase B: Expanding Flower Pattern synthesized 100% from 4 overlapping rotating
+        // parallel-bar interference gratings + concentric carrier wave (TECHNO/KOE.C doit1..3!)
         float pt = max(0.0, ParamB.x);
-        float r = length(p);
-        float ang = atan2(p.y, p.x) + pt * 1.15 + sin(pt * 0.7) * 0.8;
-        float sector = 6.28318 / 8.0;
-        float ka = abs(fmod(abs(ang), sector) - sector * 0.5);
-        float octDist = r * cos(ka);
-        float bars = sin(octDist * 42.0 - pt * 14.0);
-        float radial = sin(ang * 16.0 + sin(r * 12.0 - pt * 6.0));
-        float pattern = smoothstep(-0.1, 0.1, bars * 0.7 + radial * 0.35);
-        float hue = frac(pt * 0.18 + octDist * 0.8);
-        float3 neon = 0.55 + 0.45 * cos(6.28318 * (hue + float3(0.0, 0.33, 0.67)));
-        col = lerp(float3(0.02, 0.02, 0.08), neon * (1.25 + Bass * 0.95), pattern);
-        col += float3(0.9, 0.95, 1.3) * exp(-r * 6.0) * (0.7 + Bass * 0.8);
+        float bounce = abs(sin(pt * 0.85));
+        float barFreq = 26.0 + bounce * 42.0 + Bass * 4.0;
+        float baseRot = pt * 0.62 + sin(pt * 0.45) * 0.55;
+        float2 centerShift = float2(sin(pt * 1.4), cos(pt * 1.1)) * 0.035;
+        float2 q = p - centerShift;
+
+        float hits = 0.0;
+        float xorAcc = 0.0;
+        for (int k = 0; k < 4; k++)
+        {
+            float ang = baseRot + (float)k * (3.14159265 / 4.0) + sin(pt * 0.9 + (float)k * 1.3) * 0.08;
+            float s = sin(ang);
+            float c = cos(ang);
+            float proj = q.x * c + q.y * s;
+            float radialPhase = length(q) * (14.0 + bounce * 10.0) - pt * 7.5;
+            float grating = smoothstep(-0.07, 0.07, sin(proj * barFreq + radialPhase * 0.35));
+            hits += grating;
+            xorAcc = abs(xorAcc - grating);
+        }
+        float ringCarrier = smoothstep(-0.08, 0.08, sin(length(q) * (74.0 + bounce * 24.0) - pt * 11.0));
+        float level = saturate((hits + ringCarrier * 0.65) / 4.65);
+
+        // Classic Future Crew KOE.C 4-plane purple/lavender/silver interference ramp
+        float3 c0 = float3(0.012, 0.010, 0.030);
+        float3 c1 = float3(0.22, 0.14, 0.38);
+        float3 c2 = float3(0.46, 0.30, 0.68);
+        float3 c3 = float3(0.74, 0.56, 0.94);
+        float3 c4 = float3(0.95, 0.88, 1.18);
+        float3 palCol = (level < 0.25) ? lerp(c0, c1, level * 4.0)
+                      : (level < 0.50) ? lerp(c1, c2, (level - 0.25) * 4.0)
+                      : (level < 0.75) ? lerp(c2, c3, (level - 0.50) * 4.0)
+                      : lerp(c3, c4, (level - 0.75) * 4.0);
+        col = palCol * (0.85 + 0.35 * xorAcc) * (1.0 + Bass * 0.55);
     }
 }
 else if (m < 5.5)
 {
-    // MODE 5: PANIC - Fakeout Wavy RGB Curtain & Vertical Strip Collapse!
+    // MODE 5: PANIC - Vibrant Chromatic Optical Interference Moire Scene & Vertical Strip Collapse!
     float collapse = saturate(ParamA.x);
     float stripId = floor(UV.x * 48.0);
     float stripRand = frac(sin(stripId * 91.7) * 43758.5453);
@@ -478,27 +504,52 @@ else if (m < 5.5)
     float sy = UV.y - drop * drop * 1.25;
     if (sy >= 0.0 && sy <= 1.0)
     {
-        float wave1 = sin(UV.x * 16.0 + Time * 4.5 + sin(sy * 8.0 + Time * 2.5));
-        float wave2 = cos(UV.x * 24.0 - Time * 3.8 + sy * 10.0);
-        float curtain = 0.5 + 0.5 * sin(UV.x * 38.0 + wave1 * 2.2 - Time * 5.0);
-        float scan = 0.88 + 0.12 * sin(sy * 360.0);
-        float3 c1 = float3(0.95, 0.18, 0.32);
-        float3 c2 = float3(0.12, 0.62, 1.05);
-        float3 c3 = float3(0.22, 0.95, 0.52);
-        float sel = 0.5 + 0.5 * sin(sy * 5.0 + Time * 1.8 + wave2);
-        col = lerp(lerp(c1, c2, curtain), c3, sel * 0.45) * scan * (0.95 + Bass * 0.45);
-        // Subtle horizontal fold shadow
-        col *= (0.72 + 0.28 * cos(sy * 12.0 + Time * 2.2));
+        float2 q = (float2(UV.x, sy) - 0.5) * float2(aspect, 1.0);
+        float t = Time;
+
+        // Channel R: Counter-rotating linear + concentric circular moire interference pair
+        float aR1 = t * 0.55;
+        float aR2 = -t * 0.42 + 0.38;
+        float gR1 = smoothstep(-0.08, 0.08, sin((q.x * cos(aR1) + q.y * sin(aR1)) * 78.0 - t * 6.5));
+        float gR2 = smoothstep(-0.08, 0.08, sin(length(q - float2(sin(t * 0.9) * 0.32, cos(t * 0.7) * 0.22)) * 84.0 - t * 7.0));
+        float gR3 = smoothstep(-0.08, 0.08, sin((q.x * cos(aR2) + q.y * sin(aR2)) * 66.0 + t * 5.2));
+        float intR = abs(gR1 - gR2) * 0.65 + (gR1 + gR2 + gR3) * 0.16;
+
+        // Channel G: Offset-angle linear + circular moire interference pair
+        float aG1 = t * 0.48 + 1.05;
+        float aG2 = -t * 0.51 + 1.48;
+        float gG1 = smoothstep(-0.08, 0.08, sin((q.x * cos(aG1) + q.y * sin(aG1)) * 82.0 + t * 5.8));
+        float gG2 = smoothstep(-0.08, 0.08, sin(length(q - float2(cos(t * 0.85) * 0.34, sin(t * 1.05) * 0.24)) * 80.0 - t * 6.4));
+        float gG3 = smoothstep(-0.08, 0.08, sin((q.x * cos(aG2) + q.y * sin(aG2)) * 70.0 - t * 4.8));
+        float intG = abs(gG1 - gG2) * 0.65 + (gG1 + gG2 + gG3) * 0.16;
+
+        // Channel B: High-density diagonal + circular moire interference pair
+        float aB1 = t * 0.62 + 2.10;
+        float aB2 = -t * 0.36 + 2.52;
+        float gB1 = smoothstep(-0.08, 0.08, sin((q.x * cos(aB1) + q.y * sin(aB1)) * 86.0 - t * 7.2));
+        float gB2 = smoothstep(-0.08, 0.08, sin(length(q - float2(sin(t * 1.1 + 2.1) * 0.28, cos(t * 0.95) * 0.26)) * 88.0 + t * 6.0));
+        float gB3 = smoothstep(-0.08, 0.08, sin((q.x * cos(aB2) + q.y * sin(aB2)) * 74.0 + t * 5.6));
+        float intB = abs(gB1 - gB2) * 0.65 + (gB1 + gB2 + gB3) * 0.16;
+
+        col = pow(saturate(float3(intR, intG, intB)), 1.15) * (1.08 + Bass * 0.42);
     }
 }
 else if (m < 6.5)
 {
-    // MODE 6: FOREST - Emerald Raytraced Hills (forest_hills.png)
-    float2 fuv2 = UV + float2(sin(UV.y * 12.0 + Time * 1.4) * 0.0018, 0.0);
-    col = Texture2DSample(MainTex, MainTexSampler, saturate(fuv2)).rgb;
-    // Lush sunlit forest atmosphere enhancement
-    float sun = exp(-length((UV - float2(0.25, 0.18)) * float2(aspect, 1.0)) * 2.1);
-    col = pow(max(col, 0.0), 0.94) * 1.12 + float3(0.18, 0.26, 0.08) * sun * (0.55 + Bass * 0.25);
+    // MODE 6: FOREST - Emerald Raytraced Hills/Clouds + 4K Surface-Mapped Scroller (POS1..3.DAT UV map!)
+    float3 bg = Texture2DSample(MainTex, MainTexSampler, UV).rgb;
+    float3 uvMask = Texture2DSample(AuxTex, AuxTexSampler, UV).rgb;
+    float surfMask = smoothstep(0.25, 0.65, uvMask.b);
+    float scrollOff = ParamA.z;
+    float textU = frac(uvMask.r * (237.0 / 900.0) + scrollOff);
+    float textV = saturate(uvMask.g);
+    float ink = Texture2DSample(AuxTex2, AuxTex2Sampler, float2(textU, textV)).r * surfMask;
+
+    // Shade mapped text with underlying hill/cloud lighting so dappled shadows remain visible
+    // and the text passes cleanly BEHIND the dark foreground tree branches & leaves!
+    float hillLum = dot(bg, float3(0.25, 0.65, 0.10));
+    float lumF = saturate(hillLum * 1.85);
+    col = bg * (1.04 + ink * 0.72) + float3(0.24, 0.44, 0.12) * ink * (0.35 + lumF * 1.15) * (1.0 + Bass * 0.18);
 }
 else if (m < 7.5)
 {
@@ -712,7 +763,7 @@ fx_custom = MEL.create_material_expression(m_fx, unreal.MaterialExpressionCustom
 fx_custom.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
 fx_custom.set_editor_property("code", SCREEN_FX_HLSL)
 
-fx_in_names = ("UV", "MainTex", "AuxTex", "Mode", "Time", "GlobalTime", "Bass", "Mid", "Fade", "Flash", "ParamA", "ParamB")
+fx_in_names = ("UV", "MainTex", "AuxTex", "AuxTex2", "Mode", "Time", "GlobalTime", "Bass", "Mid", "Fade", "Flash", "ParamA", "ParamB")
 fx_inputs = []
 for nm in fx_in_names:
     inp = unreal.CustomInput()
@@ -723,6 +774,7 @@ fx_custom.set_editor_property("inputs", fx_inputs)
 MEL.connect_material_expressions(fx_uv, "", fx_custom, "UV")
 MEL.connect_material_expressions(fx_mtex, "", fx_custom, "MainTex")
 MEL.connect_material_expressions(fx_atex, "", fx_custom, "AuxTex")
+MEL.connect_material_expressions(fx_atex2, "", fx_custom, "AuxTex2")
 MEL.connect_material_expressions(fx_mode, "", fx_custom, "Mode")
 MEL.connect_material_expressions(fx_time, "", fx_custom, "Time")
 MEL.connect_material_expressions(fx_gtime, "", fx_custom, "GlobalTime")

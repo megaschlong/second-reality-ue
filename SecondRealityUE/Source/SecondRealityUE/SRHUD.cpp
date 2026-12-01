@@ -343,7 +343,8 @@ void ASRHUD::DrawHUD()
 		DrawAlkuTitles(Dir, LocalT, W, H);
 		break;
 	case ESRSceneId::Forest:
-		DrawForestScroller(Dir, LocalT, W, H);
+		// Forest scroller ("ANOTHER WAY TO SCROLL") is now mapped directly onto the 3D hill/cloud surface
+		// in M_SR_ScreenFX Mode 6 (passing behind foreground leaves) rather than drawn flat on HUD!
 		break;
 	case ESRSceneId::Credits:
 		DrawCreditsCards(Dir, LocalT, W, H);

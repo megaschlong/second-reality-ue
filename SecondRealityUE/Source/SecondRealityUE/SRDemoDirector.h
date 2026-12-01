@@ -164,6 +164,12 @@ private:
 	TArray<TObjectPtr<UProceduralMeshComponent>> U2EMeshes;
 
 	UPROPERTY()
+	TObjectPtr<USceneComponent> GlenzJiggleRootA;
+
+	UPROPERTY()
+	TObjectPtr<USceneComponent> GlenzJiggleRootB;
+
+	UPROPERTY()
 	TObjectPtr<UProceduralMeshComponent> GlenzCrystalA;
 
 	UPROPERTY()
