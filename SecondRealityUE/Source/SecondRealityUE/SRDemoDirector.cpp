@@ -713,25 +713,31 @@ void ASRDemoDirector::UpdateScene_Alku(double LocalT, float Bass, float Mid)
 	PositionScreenBackdrop(250.0f, 65.0f);
 
 	if (!ScreenFXMat) return;
-	// 0..29.88s: deep velvet space void while intro titles fade in/out;
-	// 29.88..69.88s: Marvel's iconic twilight horizon scrolling smoothly!
-	if (LocalT < 29.5)
+	// Exact DIS/DISINT.ASM ordersync1 timing:
+	// 0.00..37.88s: velvet dark void for the 3 intro title cards (16.01, 24.01, 29.88)
+	// 37.88..81.50s: Marvel's panoramic horizon fades in and scrolls cleanly from x=0.0 to x=0.50
+	//                so it arrives seamlessly at the exact right-half U2A canyon framing at 81.50s!
+	if (LocalT < 37.88)
 	{
 		ScreenFXMat->SetScalarParameterValue(TEXT("Mode"), 0.0f);
 		ScreenFXMat->SetScalarParameterValue(TEXT("Time"), (float)LocalT);
 		ScreenFXMat->SetScalarParameterValue(TEXT("Fade"), FMath::Clamp((float)(LocalT / 2.0), 0.0f, 1.0f));
 		ScreenFXMat->SetScalarParameterValue(TEXT("Flash"), 0.0f);
+		ScreenFXMat->SetVectorParameterValue(TEXT("ParamA"), FLinearColor(0.0f, 0.0f, 0.0f, 0.0f));
 	}
 	else
 	{
-		const double HorT = LocalT - 29.5;
+		const double HorT = LocalT - 37.88;
+		const double HorDur = 81.50 - 37.88; // 43.62s
 		const float FadeIn = FMath::Clamp((float)(HorT / 2.2), 0.0f, 1.0f);
-		const float FadeOut = FMath::Clamp((float)((69.88 - LocalT) / 1.0), 0.0f, 1.0f);
+		// Smooth ease-out scroll from left half (0.0) to exact right half (0.50) matching U2A!
+		const float ScrollFrac = FMath::Clamp((float)(HorT / (HorDur - 0.8)), 0.0f, 1.0f);
+		const float ScrollX = ScrollFrac * 0.50f;
 		ScreenFXMat->SetScalarParameterValue(TEXT("Mode"), 1.0f);
 		ScreenFXMat->SetScalarParameterValue(TEXT("Time"), (float)HorT);
-		ScreenFXMat->SetScalarParameterValue(TEXT("Fade"), FMath::Min(FadeIn, FadeOut));
+		ScreenFXMat->SetScalarParameterValue(TEXT("Fade"), FadeIn);
 		ScreenFXMat->SetScalarParameterValue(TEXT("Flash"), 0.0f);
-		ScreenFXMat->SetVectorParameterValue(TEXT("ParamA"), FLinearColor((float)(HorT * 0.0115), 0.14f, 0.86f, 0.0f));
+		ScreenFXMat->SetVectorParameterValue(TEXT("ParamA"), FLinearColor(ScrollX, 0.12f, 0.88f, 0.0f));
 		if (TObjectPtr<UTexture2D>* Tex = Textures.Find(TEXT("alku_horizon")))
 		{
 			ScreenFXMat->SetTextureParameterValue(TEXT("MainTex"), *Tex);
@@ -741,29 +747,48 @@ void ASRDemoDirector::UpdateScene_Alku(double LocalT, float Bass, float Mid)
 
 void ASRDemoDirector::UpdateScene_U2A(double LocalT, float Bass, float Mid)
 {
-	// 69.88s .. 96.01s (26.13s): Original 521-frame 3D Space Fleet Attack!
-	const double SceneDur = 26.13;
-	const double FrameF = FMath::Clamp(LocalT / SceneDur, 0.0, 1.0) * FMath::Max(1, U2AData.Frames.Num() - 1);
+	// 81.50s .. 104.00s (22.50s): Original 521-frame 3D Space Fleet Attack synced to exact MUSIC0.S3M SFX!
+	//  - 84.01s (LocalT=2.51s): StarShip.1.Rumble begins -> frame 16 (mothership enters overhead!)
+	//  - 92.01s (LocalT=10.51s): StarShip.2.Tubular roars -> frame 259 (3 escort fighters burst overhead!)
+	//  - 102.90s (LocalT=21.40s): order 12 row 55 -> frame 520 (fleet vanishes into horizon)
+	//  - 102.90s..104.00s: tense 1.1s pause staring at horizon right before BOOM1 at 104.00s!
+	double FrameF = 0.0;
+	if (LocalT < 2.51)
+	{
+		FrameF = (LocalT / 2.51) * 16.0;
+	}
+	else if (LocalT < 10.51)
+	{
+		FrameF = 16.0 + ((LocalT - 2.51) / 8.00) * (259.0 - 16.0);
+	}
+	else if (LocalT < 21.40)
+	{
+		FrameF = 259.0 + ((LocalT - 10.51) / 10.89) * (520.0 - 259.0);
+	}
+	else
+	{
+		FrameF = 520.0;
+	}
+	FrameF = FMath::Clamp(FrameF, 0.0, (double)FMath::Max(1, U2AData.Frames.Num() - 1));
 
-	KeyLight->SetIntensity(6.5f);
-	KeyLight->SetLightColor(FLinearColor(0.85f, 0.92f, 1.0f));
+	KeyLight->SetIntensity(7.2f);
+	KeyLight->SetLightColor(FLinearColor(0.88f, 0.94f, 1.0f));
 	KeyLight->SetRelativeRotation(FRotator(-22.0f, 25.0f, 0.0f));
-	FillLight->SetIntensity(3.2f);
-	FillLight->SetLightColor(FLinearColor(0.65f, 0.38f, 0.95f));
+	FillLight->SetIntensity(3.6f);
+	FillLight->SetLightColor(FLinearColor(0.65f, 0.42f, 0.98f));
 	FillLight->SetRelativeRotation(FRotator(35.0f, -140.0f, 0.0f));
 
 	ApplyVISUFrame(U2AData, U2AMeshes, FrameF, 0.025f, true);
 
 	if (ScreenFXMat)
 	{
-		const float FadeIn = FMath::Clamp((float)(LocalT / 0.8), 0.0f, 1.0f);
-		const float PreFlash = FMath::Clamp((float)((LocalT - 25.4) / 0.7), 0.0f, 1.0f);
-		ScreenFXMat->SetScalarParameterValue(TEXT("Mode"), 13.0f);
-		ScreenFXMat->SetScalarParameterValue(TEXT("Time"), (float)LocalT);
-		ScreenFXMat->SetScalarParameterValue(TEXT("Fade"), FadeIn);
-		ScreenFXMat->SetScalarParameterValue(TEXT("Flash"), PreFlash * 0.8f);
-		ScreenFXMat->SetVectorParameterValue(TEXT("ParamA"), FLinearColor(0.08f, 0.92f, 0.4f, 0.0f));
-		if (TObjectPtr<UTexture2D>* Tex = Textures.Find(TEXT("u2a_bg")))
+		// Keep exact seamless letterboxed right-half horizon framing matching Alku & PAM!
+		ScreenFXMat->SetScalarParameterValue(TEXT("Mode"), 1.0f);
+		ScreenFXMat->SetScalarParameterValue(TEXT("Time"), (float)(LocalT + 43.62));
+		ScreenFXMat->SetScalarParameterValue(TEXT("Fade"), 1.0f);
+		ScreenFXMat->SetScalarParameterValue(TEXT("Flash"), 0.0f);
+		ScreenFXMat->SetVectorParameterValue(TEXT("ParamA"), FLinearColor(0.50f, 0.12f, 0.88f, 0.0f));
+		if (TObjectPtr<UTexture2D>* Tex = Textures.Find(TEXT("alku_horizon")))
 		{
 			ScreenFXMat->SetTextureParameterValue(TEXT("MainTex"), *Tex);
 		}
@@ -772,32 +797,47 @@ void ASRDemoDirector::UpdateScene_U2A(double LocalT, float Bass, float Mid)
 
 void ASRDemoDirector::UpdateScene_PAM(double LocalT, float Bass, float Mid)
 {
-	// 96.01s .. 104.00s (7.99s): Praxis Cataclysmic Supernova Explosion + Whiteout!
+	// 104.00s .. 106.75s (2.75s): Exact PAM/OUTTAA.C Praxis Explosion over the visible horizon!
+	//  - 0.00..0.38s: Brief full-screen white flash on BOOM1 detonation (wfade 63->0)
+	//  - 0.25..1.85s: Horizon fully visible while fireball erupts at distant point & horizontal
+	//                 blue-silver Praxis shockwave ring rushes straight toward the camera!
+	//  - 1.80..2.65s: Approaching wave engulfs camera and whites out screen smoothly to pure white!
 	DemoCamera->SetWorldLocationAndRotation(FVector::ZeroVector, FRotator::ZeroRotator);
 	DemoCamera->SetFieldOfView(65.0f);
 	PositionScreenBackdrop(250.0f, 65.0f);
 
 	if (!ScreenFXMat) return;
-	const float Progress = FMath::Clamp((float)(LocalT / 7.99), 0.0f, 1.0f);
-	// Blinding white flash right at the climax (last 1.1s) transitioning into SECOND REALITY title!
-	const float Whiteout = FMath::Clamp((Progress - 0.82f) / 0.16f, 0.0f, 1.0f);
+	const float T = (float)LocalT;
+	const float Progress = FMath::Clamp(T / 2.60f, 0.0f, 1.0f);
+
+	// Exact OUTTAA.C wfade envelope: sharp brief initial flash + smooth final engulfing whiteout!
+	const float InitialFlash = FMath::Exp(-T * 10.5f);
+	const float EndWhiteout = FMath::Pow(FMath::Clamp((T - 1.72f) / 0.85f, 0.0f, 1.0f), 1.85f);
+	const float Flash = FMath::Clamp(FMath::Max(InitialFlash, EndWhiteout), 0.0f, 1.0f);
+
 	ScreenFXMat->SetScalarParameterValue(TEXT("Mode"), 2.0f);
-	ScreenFXMat->SetScalarParameterValue(TEXT("Time"), (float)LocalT);
+	ScreenFXMat->SetScalarParameterValue(TEXT("Time"), T);
 	ScreenFXMat->SetScalarParameterValue(TEXT("Fade"), 1.0f);
-	ScreenFXMat->SetScalarParameterValue(TEXT("Flash"), Whiteout * Whiteout);
-	ScreenFXMat->SetVectorParameterValue(TEXT("ParamA"), FLinearColor(Progress, Bass, Mid, 0.0f));
+	ScreenFXMat->SetScalarParameterValue(TEXT("Flash"), Flash);
+	ScreenFXMat->SetVectorParameterValue(TEXT("ParamA"), FLinearColor(Progress, 0.12f, 0.88f, 0.0f));
+	ScreenFXMat->SetVectorParameterValue(TEXT("ParamB"), FLinearColor(0.50f, Bass, Mid, 0.0f));
+	if (TObjectPtr<UTexture2D>* Tex = Textures.Find(TEXT("alku_horizon")))
+	{
+		ScreenFXMat->SetTextureParameterValue(TEXT("MainTex"), *Tex);
+	}
 }
 
 void ASRDemoDirector::UpdateScene_BegLogo(double LocalT, float Bass, float Mid)
 {
-	// 104.00s .. 114.00s (10.0s): SECOND REALITY metallic blue beast title reveal!
+	// 106.75s .. 116.50s (9.75s): SECOND REALITY metallic blue beast title emerging from whiteout!
 	DemoCamera->SetWorldLocationAndRotation(FVector::ZeroVector, FRotator::ZeroRotator);
 	DemoCamera->SetFieldOfView(65.0f);
 	PositionScreenBackdrop(250.0f, 65.0f);
 
 	if (!ScreenFXMat) return;
-	const float FlashDecay = FMath::Clamp(1.0f - (float)(LocalT / 1.4), 0.0f, 1.0f);
-	const float FadeOut = FMath::Clamp((float)((10.0 - LocalT) / 1.6), 0.0f, 1.0f);
+	// Exact BEG/BEG.C 128-frame @ 70Hz = 1.83s reveal from pure white!
+	const float FlashDecay = FMath::Clamp(1.0f - (float)(LocalT / 1.83), 0.0f, 1.0f);
+	const float FadeOut = FMath::Clamp((float)((9.75 - LocalT) / 1.6), 0.0f, 1.0f);
 	ScreenFXMat->SetScalarParameterValue(TEXT("Mode"), 3.0f);
 	ScreenFXMat->SetScalarParameterValue(TEXT("Time"), (float)LocalT);
 	ScreenFXMat->SetScalarParameterValue(TEXT("Fade"), FadeOut);
@@ -1436,22 +1476,24 @@ void ASRDemoDirector::CaptureVerificationScreenshotIfRequested()
 {
 	if (!bCaptureTourActive || !AudioEngine) return;
 
-	// Key iconic timestamps to capture and inspect visually
+	// Key iconic timestamps to capture and inspect visually (updated to exact MUSIC0.S3M cues!)
 	static const struct { double TimeSec; const TCHAR* Filename; } Shots[] = {
-		{  41.0, TEXT("sr_01_alku_horizon.png") },
-		{  82.0, TEXT("sr_02_u2a_spaceships.png") },
-		{ 100.0, TEXT("sr_03_pam_explosion.png") },
-		{ 108.0, TEXT("sr_04_beg_title.png") },
-		{ 138.0, TEXT("sr_05_glenz_crystals.png") },
-		{ 165.0, TEXT("sr_06_tunneli_dots.png") },
-		{ 182.0, TEXT("sr_07_techno_circles.png") },
-		{ 268.5, TEXT("sr_08_lens_crystal.png") },
-		{ 325.0, TEXT("sr_09_plasma_4k.png") },
-		{ 362.0, TEXT("sr_10_plasma_cube.png") },
-		{ 428.0, TEXT("sr_11_water_sword.png") },
-		{ 458.0, TEXT("sr_12_comanche_3d.png") },
-		{ 525.0, TEXT("sr_13_u2e_city.png") },
-		{ 568.0, TEXT("sr_14_end_nuts.png") },
+		{  33.0, TEXT("sr_00_alku_dolby.png") },
+		{  49.0, TEXT("sr_01_alku_horizon.png") },
+		{  93.5, TEXT("sr_02_u2a_spaceships.png") },
+		{ 104.75, TEXT("sr_03a_pam_distant.png") },
+		{ 105.65, TEXT("sr_03b_pam_approaching.png") },
+		{ 110.5, TEXT("sr_04_beg_title.png") },
+		{ 140.5, TEXT("sr_05_glenz_crystals.png") },
+		{ 167.5, TEXT("sr_06_tunneli_dots.png") },
+		{ 184.5, TEXT("sr_07_techno_circles.png") },
+		{ 271.0, TEXT("sr_08_lens_crystal.png") },
+		{ 327.5, TEXT("sr_09_plasma_4k.png") },
+		{ 364.5, TEXT("sr_10_plasma_cube.png") },
+		{ 430.5, TEXT("sr_11_water_sword.png") },
+		{ 460.5, TEXT("sr_12_comanche_3d.png") },
+		{ 527.5, TEXT("sr_13_u2e_city.png") },
+		{ 570.5, TEXT("sr_14_end_nuts.png") },
 	};
 	static constexpr int32 NumShots = UE_ARRAY_COUNT(Shots);
 

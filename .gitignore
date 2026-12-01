@@ -10,6 +10,7 @@ SecondRealityUE/Build/
 reference/
 extracted/
 tools/openmpt/
+tools/realesrgan/
 tools/src/
 tools/s3m_render
 tools/s3m_inspect

@@ -314,67 +314,104 @@ if (m < 0.5)
 }
 else if (m < 1.5)
 {
-    // MODE 1: Alku Scrolling Twilight Horizon (alku_horizon.png)
+    // MODE 1: Alku Scrolling Twilight Horizon & Seamless U2A Canyon Backdrop (alku_horizon.png)
     float yTop = ParamA.y;
     float yBot = ParamA.z;
     if (UV.y >= yTop && UV.y <= yBot)
     {
         float ny = (UV.y - yTop) / max(0.001, (yBot - yTop));
-        float2 suv = float2(frac(UV.x * 0.55 + ParamA.x), ny);
+        // Panorama spans 2x viewport width: scrollX = 0.0 (left half) -> 0.50 (right half = U2A!)
+        float2 suv = float2(saturate(UV.x * 0.50 + ParamA.x), ny);
         col = Texture2DSample(MainTex, MainTexSampler, suv).rgb;
-        // Subtle horizon atmospheric sheen
-        float hor = exp(-pow((ny - 0.58) * 6.5, 2.0));
-        col += float3(0.10, 0.04, 0.16) * hor;
-        // Crisp 4K overlay stars in upper sky
-        if (ny < 0.55)
+        // Subtle crisp 4K twinkling stars in upper sky
+        if (ny < 0.54)
         {
-            float2 st = float2(UV.x * aspect + ParamA.x * 0.4, ny) * 95.0;
+            float2 st = float2(UV.x * aspect + ParamA.x * 0.85, ny) * 105.0;
             float2 id = floor(st);
             float2 fr = frac(st) - 0.5;
             float h = frac(sin(dot(id, float2(127.1, 311.7))) * 43758.5453);
-            if (h > 0.975)
+            if (h > 0.978)
             {
                 float d = length(fr);
                 float tw = 0.55 + 0.45 * sin(Time * 3.5 + h * 90.0);
-                col += smoothstep(0.14, 0.01, d) * tw * float3(0.85, 0.92, 1.0) * (1.0 - ny / 0.55);
+                col += smoothstep(0.13, 0.01, d) * tw * float3(0.88, 0.94, 1.0) * (1.0 - ny / 0.54) * 0.85;
             }
         }
         // Soft letterbox edge feather
-        float edge = smoothstep(0.0, 0.025, ny) * smoothstep(1.0, 0.975, ny);
+        float edge = smoothstep(0.0, 0.018, ny) * smoothstep(1.0, 0.982, ny);
         col *= edge;
     }
 }
 else if (m < 2.5)
 {
-    // MODE 2: PAM - Praxis Cataclysmic Supernova Explosion!
+    // MODE 2: PAM - Authentic Future Crew Horizon-Growing Praxis Explosion!
+    // Renders the visible twilight mountain horizon underneath while a molten core erupts
+    // at a distant point above the valley and a horizontal edge-on blue-silver plasma shockwave
+    // ring rushes straight toward the camera until it engulfs & whites out the entire screen!
     float prog = saturate(ParamA.x);
-    float2 p = (UV - 0.5) * float2(aspect, 1.0);
-    float r = length(p);
-    float ang = atan2(p.y, p.x);
+    float yTop = ParamA.y;
+    float yBot = ParamA.z;
+    float scrollX = ParamB.x; // 0.50 = exact right-half U2A canyon match!
 
-    // Multi-frequency procedural plasma turbulence
-    float turb = sin(p.x * 11.0 + Time * 4.0) * cos(p.y * 11.0 - Time * 3.2) * 0.5
-               + sin(r * 18.0 - Time * 9.0 + ang * 4.0) * 0.35
-               + cos(ang * 9.0 + r * 24.0 - Time * 11.0) * 0.25;
+    if (UV.y >= yTop && UV.y <= yBot)
+    {
+        float ny = (UV.y - yTop) / max(0.001, (yBot - yTop));
+        float2 suv = float2(saturate(UV.x * 0.50 + scrollX), ny);
+        float3 bg = Texture2DSample(MainTex, MainTexSampler, suv).rgb;
 
-    float coreRad = 0.05 + pow(prog, 0.72) * 1.15;
-    float fireball = exp(-pow(max(0.0, r - coreRad * 0.45) / max(0.06, coreRad * 0.65), 2.0));
-    fireball *= (0.78 + 0.35 * turb);
+        // Explosion epicenter right above the distant central valley (matching PAM/OUT.ANI!)
+        float2 epic = float2(0.50, 0.49);
+        float2 d = (float2(UV.x, ny) - epic) * float2(aspect, 1.0);
+        float r = length(d);
+        float ang = atan2(d.y, d.x);
 
-    // Iconic tilted planar Praxis Shockwave Ring!
-    float2 pr = float2(p.x * 0.92 - p.y * 0.39, (p.x * 0.39 + p.y * 0.92) * 2.8);
-    float rr = length(pr);
-    float ringRad = prog * 1.65;
-    float ring = exp(-pow((rr - ringRad) * 16.0, 2.0)) * (1.0 - prog * 0.35);
+        // 1. Molten fiery orange-gold sphere at the distant detonation point
+        // Starts tiny at prog=0, blooms into glowing fireball, then recedes slightly as shockwave passes!
+        float coreRad = lerp(0.018, 0.115, smoothstep(0.0, 0.32, prog)) * (1.0 - 0.35 * smoothstep(0.65, 1.0, prog));
+        float fireTurb = sin(d.x * 48.0 + Time * 9.0) * cos(d.y * 48.0 - Time * 7.5) * 0.5
+                       + sin(r * 65.0 - Time * 14.0 + ang * 5.0) * 0.35;
+        float coreMask = smoothstep(coreRad * 1.45, coreRad * 0.25, r);
+        float coreHot = exp(-pow(r / max(0.012, coreRad * 0.65), 2.0));
+        float3 coreCol = lerp(float3(0.95, 0.24, 0.03), float3(1.15, 0.72, 0.22), saturate(0.55 + fireTurb * 0.55));
+        coreCol = lerp(coreCol, float3(1.85, 1.55, 1.10), coreHot);
 
-    // Radiant volumetric shock beams
-    float rays = pow(0.5 + 0.5 * sin(ang * 14.0 + Time * 1.8) * cos(ang * 9.0 - Time * 2.4), 3.0) * exp(-r * 2.1) * prog;
+        // 2. Iconic horizontal edge-on blue-silver turbulent Praxis shockwave torus rushing toward camera!
+        // Width expands rapidly past screen edges; vertical thickness swells exponentially as wave approaches camera!
+        float waveZ = pow(prog, 1.65);
+        float ringHalfW = 0.05 + pow(prog, 0.78) * 2.45;
+        float ringHalfH = 0.012 + pow(prog, 2.35) * 0.62;
+        float2 rn = float2(d.x / max(0.01, ringHalfW), d.y / max(0.008, ringHalfH));
+        float ellip = length(rn);
 
-    float3 fireCol = lerp(float3(0.95, 0.14, 0.02), float3(1.0, 0.72, 0.18), saturate(fireball * 1.4));
-    fireCol = lerp(fireCol, float3(1.6, 1.45, 1.25), saturate(pow(fireball, 2.4)));
+        // Multi-octave smoky turbulent plasma billow inside the approaching wave band
+        float wNoise = sin(d.x * 16.0 - Time * 4.5 + sin(d.y * 22.0)) * 0.40
+                     + cos(d.x * 31.0 + d.y * 19.0 - Time * 6.5) * 0.30
+                     + sin((d.x - d.y * 1.4) * 54.0 + Time * 10.0) * 0.20
+                     + cos(r * 28.0 - Time * 12.0) * 0.15;
+        float billow = saturate(0.55 + 0.55 * wNoise);
 
-    float3 ringCol = float3(0.45, 0.82, 1.85) * ring * 2.2;
-    col = fireCol * fireball * 1.65 + ringCol + float3(1.1, 0.55, 0.22) * rays * 1.1;
+        // Crisp glowing outer edge + swirling cloudy interior of the Praxis ring
+        float ringBody = smoothstep(1.12, 0.55, ellip) * (0.42 + 0.58 * billow);
+        float ringEdge = exp(-pow((abs(rn.y) - 0.82) * 5.5, 2.0)) * smoothstep(1.08, 0.75, abs(rn.x));
+        float ringAlpha = saturate((ringBody * 0.85 + ringEdge * 0.65) * smoothstep(0.02, 0.12, prog));
+
+        float3 plasmaCol = lerp(float3(0.24, 0.32, 0.58), float3(0.78, 0.88, 1.25), billow);
+        plasmaCol += float3(0.45, 0.65, 1.20) * ringEdge * (0.8 + waveZ * 1.1);
+
+        // 3. Dynamic explosion bounce light illuminating the dark mountain ridges below!
+        float terrainMask = smoothstep(0.54, 0.78, ny);
+        float bounceLight = (0.35 + 1.15 * waveZ) * exp(-abs(d.x) * 0.75) * terrainMask;
+        float3 litBg = bg * (1.0 + bounceLight * 1.4) + float3(0.18, 0.24, 0.46) * bounceLight * 0.45;
+        litBg += float3(0.32, 0.14, 0.04) * coreHot * 0.6;
+
+        // Composite approaching shockwave & molten core over the visible mountain horizon!
+        col = lerp(litBg, plasmaCol, ringAlpha * 0.88);
+        col += coreCol * coreMask * (1.15 - 0.35 * waveZ);
+
+        // Soft letterbox edge feather
+        float edge = smoothstep(0.0, 0.018, ny) * smoothstep(1.0, 0.982, ny);
+        col *= edge;
+    }
 }
 else if (m < 3.5)
 {

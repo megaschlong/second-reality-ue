@@ -83,32 +83,47 @@ void ASRHUD::DrawAlkuTitles(ASRDemoDirector* Dir, double LocalT, float W, float 
 	const FLinearColor CyanGlow(0.32f, 0.62f, 1.0f, 1.0f);
 	const FLinearColor GoldTint(1.0f, 0.88f, 0.62f, 1.0f);
 
-	// Exact ordersync1 timestamps from MUSIC0.S3M:
-	// 16.01s: "A Future Crew Production"
+	// Exact ordersync1 timestamps from DIS/DISINT.ASM & MUSIC0.S3M:
+	// sync 1 = 16.01s (ord 2 row 0): "A Future Crew Production"
 	{
-		const float A = ComputeFadeEnvelope(LocalT, 15.8, 23.2, 1.4, 1.4);
+		const float A = ComputeFadeEnvelope(LocalT, 16.0, 23.4, 1.3, 1.3);
 		if (A > 0.005f)
 		{
-			DrawCenteredGlowingText(TEXT("A"), W * 0.5f, H * 0.40f, SubScale, SilverBlue, CyanGlow, A);
-			DrawCenteredGlowingText(TEXT("FUTURE CREW"), W * 0.5f, H * 0.50f, BigScale * 1.1f, SilverBlue, CyanGlow, A);
-			DrawCenteredGlowingText(TEXT("PRODUCTION"), W * 0.5f, H * 0.60f, MedScale * 0.85f, SilverBlue, CyanGlow, A);
+			DrawCenteredGlowingText(TEXT("A"), W * 0.5f, H * 0.39f, SubScale, SilverBlue, CyanGlow, A);
+			DrawCenteredGlowingText(TEXT("FUTURE CREW"), W * 0.5f, H * 0.49f, BigScale * 1.12f, SilverBlue, CyanGlow, A);
+			DrawCenteredGlowingText(TEXT("PRODUCTION"), W * 0.5f, H * 0.59f, MedScale * 0.88f, SilverBlue, CyanGlow, A);
 		}
 	}
 
-	// 24.01s: "First presented at Assembly '93"
+	// sync 2 = 24.01s (ord 3 row 0): "First Presented at Assembly '93"
 	{
-		const float A = ComputeFadeEnvelope(LocalT, 23.8, 29.6, 1.1, 1.1);
+		const float A = ComputeFadeEnvelope(LocalT, 24.0, 29.6, 1.0, 1.0);
 		if (A > 0.005f)
 		{
-			DrawCenteredGlowingText(TEXT("First presented"), W * 0.5f, H * 0.42f, SubScale, SilverBlue, CyanGlow, A);
-			DrawCenteredGlowingText(TEXT("at Assembly '93"), W * 0.5f, H * 0.53f, BigScale, GoldTint, CyanGlow, A);
+			DrawCenteredGlowingText(TEXT("First Presented"), W * 0.5f, H * 0.43f, SubScale, SilverBlue, CyanGlow, A);
+			DrawCenteredGlowingText(TEXT("at Assembly '93"), W * 0.5f, H * 0.54f, BigScale, GoldTint, CyanGlow, A);
 		}
 	}
 
-	// Over the scrolling sunset/moonscape horizon (29.88s .. 69.88s):
-	// 37.88s: Graphics
+	// sync 3 = 29.88s (ord 3 row 47): "in DOLBY SURROUND" (authentic 3rd ALKU card!)
 	{
-		const float A = ComputeFadeEnvelope(LocalT, 37.6, 44.8, 1.2, 1.2);
+		const float A = ComputeFadeEnvelope(LocalT, 29.9, 37.3, 1.1, 1.1);
+		if (A > 0.005f)
+		{
+			DrawCenteredGlowingText(TEXT("in"), W * 0.5f, H * 0.40f, SubScale, SilverBlue, CyanGlow, A);
+			const float BoxW = 540.0f * Unit;
+			const float BoxH = 88.0f * Unit;
+			const float BoxX = W * 0.5f - BoxW * 0.5f;
+			const float BoxY = H * 0.52f - BoxH * 0.5f;
+			Canvas->K2_DrawBox(FVector2D(BoxX, BoxY), FVector2D(BoxW, BoxH), 3.0f * Unit, FLinearColor(0.84f, 0.92f, 1.0f, A * 0.90f));
+			DrawCenteredGlowingText(TEXT("DOLBY SURROUND"), W * 0.5f, H * 0.52f, MedScale * 0.92f, SilverBlue, CyanGlow, A);
+		}
+	}
+
+	// Over the scrolling sunset/moonscape horizon (sync 4 = 37.88s .. 81.50s):
+	// sync 5 = 45.88s: Graphics
+	{
+		const float A = ComputeFadeEnvelope(LocalT, 45.8, 53.0, 1.2, 1.2);
 		if (A > 0.005f)
 		{
 			DrawCenteredGlowingText(TEXT("Graphics"), W * 0.5f, H * 0.25f, SubScale, GoldTint, CyanGlow, A);
@@ -116,9 +131,9 @@ void ASRHUD::DrawAlkuTitles(ASRDemoDirector* Dir, double LocalT, float W, float 
 		}
 	}
 
-	// 45.88s: Music
+	// sync 6 = 53.88s: Music
 	{
-		const float A = ComputeFadeEnvelope(LocalT, 45.6, 52.8, 1.2, 1.2);
+		const float A = ComputeFadeEnvelope(LocalT, 53.8, 61.0, 1.2, 1.2);
 		if (A > 0.005f)
 		{
 			DrawCenteredGlowingText(TEXT("Music"), W * 0.5f, H * 0.25f, SubScale, GoldTint, CyanGlow, A);
@@ -126,9 +141,9 @@ void ASRHUD::DrawAlkuTitles(ASRDemoDirector* Dir, double LocalT, float W, float 
 		}
 	}
 
-	// 53.88s: Code
+	// sync 7 = 61.88s: Code
 	{
-		const float A = ComputeFadeEnvelope(LocalT, 53.6, 60.8, 1.2, 1.2);
+		const float A = ComputeFadeEnvelope(LocalT, 61.8, 69.0, 1.2, 1.2);
 		if (A > 0.005f)
 		{
 			DrawCenteredGlowingText(TEXT("Code"), W * 0.5f, H * 0.25f, SubScale, GoldTint, CyanGlow, A);
@@ -136,9 +151,9 @@ void ASRHUD::DrawAlkuTitles(ASRDemoDirector* Dir, double LocalT, float W, float 
 		}
 	}
 
-	// 61.88s: Additional Design
+	// sync 8 = 69.88s: Additional Design
 	{
-		const float A = ComputeFadeEnvelope(LocalT, 61.6, 68.8, 1.2, 1.2);
+		const float A = ComputeFadeEnvelope(LocalT, 69.8, 77.2, 1.2, 1.2);
 		if (A > 0.005f)
 		{
 			DrawCenteredGlowingText(TEXT("Additional Design"), W * 0.5f, H * 0.25f, SubScale, GoldTint, CyanGlow, A);
