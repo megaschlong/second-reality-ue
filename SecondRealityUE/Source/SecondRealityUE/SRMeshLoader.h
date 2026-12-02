@@ -6,6 +6,7 @@
 struct FSR3DObjectMesh
 {
 	uint32 ObjId = 0;
+	bool bIsGouraudObject = false;
 	TArray<FVector> Vertices;       // Already in UE5 coords (scaled)
 	TArray<int32> Triangles;        // Winding corrected for UE5
 	TArray<FVector> Normals;
@@ -38,7 +39,7 @@ struct FSR3DSceneData
 	TArray<FSR3DFrame> Frames;
 	bool bLoaded = false;
 
-	bool LoadFromFile(const FString& RelativePathFromData, float WorldScale = 0.02f);
+	bool LoadFromFile(const FString& RelativePathFromData, float WorldScale = 0.02f, const TSet<int32>* AllowedGouraudIndices = nullptr);
 
 	// Convert VISU point (x,y,z) -> UE5 (z, x, -y) * Scale
 	static FVector VisuToUE(float VX, float VY, float VZ, float Scale)

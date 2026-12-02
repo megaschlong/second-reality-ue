@@ -86,7 +86,7 @@ private:
 	void BuildBeveledCube(UProceduralMeshComponent* Comp, float HalfSize);
 	void BuildComancheGrid();
 	void UpdateComancheHeightfield(double LocalT, float Bass);
-	void BuildVISUMeshes(const FSR3DSceneData& SceneData, TArray<TObjectPtr<UProceduralMeshComponent>>& OutComps, UMaterialInterface* Mat);
+	void BuildVISUMeshes(const FSR3DSceneData& SceneData, TArray<TObjectPtr<UProceduralMeshComponent>>& OutComps, UMaterialInterface* FlatMat, UMaterialInterface* GouraudMat = nullptr);
 	void ApplyVISUFrame(const FSR3DSceneData& SceneData, const TArray<TObjectPtr<UProceduralMeshComponent>>& Comps, double FrameFloat, float Scale, bool bLockCameraToOriginBackdrop);
 
 	// Core components
@@ -140,6 +140,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UMaterialInstanceDynamic> U2EMatDyn;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> U2EGouraudMatDyn;
 
 	UPROPERTY()
 	TObjectPtr<UMaterialInstanceDynamic> GlenzMatA;

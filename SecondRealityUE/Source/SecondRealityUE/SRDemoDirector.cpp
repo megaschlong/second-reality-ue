@@ -187,10 +187,17 @@ void ASRDemoDirector::LoadAllAssets()
 		U2AMatDyn->SetScalarParameterValue(TEXT("Roughness"), 0.26f);
 		U2AMatDyn->SetScalarParameterValue(TEXT("EmissiveBoost"), 0.62f);
 
+		// Flat-shaded matte material for U2E buildings, ground, and trees (no glossy mirror reflections!)
 		U2EMatDyn = UMaterialInstanceDynamic::Create(BaseMatLitPBR, this);
-		U2EMatDyn->SetScalarParameterValue(TEXT("Metallic"), 0.24f);
-		U2EMatDyn->SetScalarParameterValue(TEXT("Roughness"), 0.24f);
-		U2EMatDyn->SetScalarParameterValue(TEXT("EmissiveBoost"), 0.14f);
+		U2EMatDyn->SetScalarParameterValue(TEXT("Metallic"), 0.0f);
+		U2EMatDyn->SetScalarParameterValue(TEXT("Roughness"), 0.92f);
+		U2EMatDyn->SetScalarParameterValue(TEXT("EmissiveBoost"), 0.24f);
+
+		// Smooth Gouraud-shaded metallic material for U2E flythrough spaceship (s01) and Future Crew 3D logo!
+		U2EGouraudMatDyn = UMaterialInstanceDynamic::Create(BaseMatLitPBR, this);
+		U2EGouraudMatDyn->SetScalarParameterValue(TEXT("Metallic"), 0.24f);
+		U2EGouraudMatDyn->SetScalarParameterValue(TEXT("Roughness"), 0.24f);
+		U2EGouraudMatDyn->SetScalarParameterValue(TEXT("EmissiveBoost"), 0.14f);
 
 		ComancheMatDyn = UMaterialInstanceDynamic::Create(BaseMatLitPBR, this);
 		ComancheMatDyn->SetScalarParameterValue(TEXT("Metallic"), 0.12f);
@@ -229,13 +236,13 @@ void ASRDemoDirector::LoadAllAssets()
 		{ TEXT("alku_horizon"), TEXT("Textures/alku_horizon.png"), true,  true  },
 		{ TEXT("beg_title"),    TEXT("Textures/beg_title.png"),    false, true  },
 		{ TEXT("glenz_floor"),  TEXT("Textures/glenz_floor.png"),  false, false },
-		{ TEXT("forest_hills"), TEXT("Textures/forest_hills.png"), false, true  },
+		{ TEXT("forest_hills"), TEXT("Textures/forest_hills.png"), false, false },
 		{ TEXT("lens_face"),    TEXT("Textures/lens_face.png"),    true,  true  },
 		{ TEXT("water_bg"),     TEXT("Textures/water_bg.png"),     false, false },
 		{ TEXT("water_sword"),  TEXT("Textures/water_sword.png"),  false, false },
 		{ TEXT("coman_sky"),    TEXT("Textures/coman_sky.png"),    true,  false },
 		{ TEXT("jplogo_ice"),   TEXT("Textures/jplogo_ice.png"),   false, true  },
-		{ TEXT("end_nuts"),     TEXT("Textures/end_nuts.png"),     false, true  },
+		{ TEXT("end_nuts"),     TEXT("Textures/end_nuts.png"),     false, false },
 		{ TEXT("u2a_bg"),       TEXT("Textures/u2a_bg.png"),       false, true  },
 	};
 	for (const FTexSpec& S : Specs)
@@ -274,7 +281,10 @@ void ASRDemoDirector::LoadAllAssets()
 
 	// Load authentic 1993 3D VISU scenes (U2A space fleet & U2E 57-object vector city)
 	U2AData.LoadFromFile(TEXT("Meshes/u2a.sr3d"), 0.025f);
-	U2EData.LoadFromFile(TEXT("Meshes/u2e.sr3d"), 0.020f);
+	// In U2E, keep smooth Gouraud shading ONLY on the flythrough spaceship (s01=27) and Future Crew 3D logo
+	// (logo=22, fcirto/fcirto01=30,31,48,49,52,53,54,56); revert buildings, ground (_platform0=2), and trees (Tree01g) to flat shading!
+	const TSet<int32> U2EGouraudIndices = { 22, 27, 30, 31, 48, 49, 52, 53, 54, 56 };
+	U2EData.LoadFromFile(TEXT("Meshes/u2e.sr3d"), 0.020f, &U2EGouraudIndices);
 
 	// Load authentic Endscroller text
 	const FString EndTxtPath = FPaths::Combine(FSRTextureLoader::GetDataRootDir(), TEXT("Text/endscrol.txt"));
@@ -353,7 +363,7 @@ void ASRDemoDirector::BuildStatic3DMeshes()
 	}
 	if (U2EData.bLoaded)
 	{
-		BuildVISUMeshes(U2EData, U2EMeshes, U2EMatDyn);
+		BuildVISUMeshes(U2EData, U2EMeshes, U2EMatDyn, U2EGouraudMatDyn);
 	}
 
 	// 6. Initialize Dots physics particle pool
@@ -368,7 +378,7 @@ void ASRDemoDirector::BuildStatic3DMeshes()
 	}
 }
 
-void ASRDemoDirector::BuildVISUMeshes(const FSR3DSceneData& SceneData, TArray<TObjectPtr<UProceduralMeshComponent>>& OutComps, UMaterialInterface* Mat)
+void ASRDemoDirector::BuildVISUMeshes(const FSR3DSceneData& SceneData, TArray<TObjectPtr<UProceduralMeshComponent>>& OutComps, UMaterialInterface* FlatMat, UMaterialInterface* GouraudMat)
 {
 	OutComps.Reset();
 	OutComps.Reserve(SceneData.Objects.Num());
@@ -382,9 +392,10 @@ void ASRDemoDirector::BuildVISUMeshes(const FSR3DSceneData& SceneData, TArray<TO
 		if (Obj.Vertices.Num() > 0 && Obj.Triangles.Num() > 0)
 		{
 			Comp->CreateMeshSection(0, Obj.Vertices, Obj.Triangles, Obj.Normals, Obj.UVs, Obj.VertexColors, TArray<FProcMeshTangent>(), false);
-			if (Mat)
+			UMaterialInterface* ChosenMat = (Obj.bIsGouraudObject && GouraudMat) ? GouraudMat : FlatMat;
+			if (ChosenMat)
 			{
-				Comp->SetMaterial(0, Mat);
+				Comp->SetMaterial(0, ChosenMat);
 			}
 		}
 		Comp->SetVisibility(false);
@@ -1400,10 +1411,14 @@ void ASRDemoDirector::UpdateScene_Water(double LocalT, float Bass, float Mid)
 	if (!ScreenFXMat) return;
 	const float T = (float)LocalT;
 	const float Fade = FMath::Min(FMath::Clamp(T / 1.2f, 0.0f, 1.0f), FMath::Clamp((float)((29.54 - LocalT) / 1.2), 0.0f, 1.0f));
-	// Authentic WATER/DEMO.PAS brief 1.8s pause on the mirror spheres, then smooth sword glide across all reflections!
-	// At ScrollOff = 0.78, visible window [0.78..1.00) U [0.00..0.00] is pure blank before the flaming tip enters at 0.028.
-	const double ScrollT = FMath::Max(0.0, LocalT - 1.8);
-	const float ScrollOff = FMath::Fmod((float)(0.78 + ScrollT * 0.036), 1.0f);
+	// Exact WATER/DEMO.PAS & MUSIC1.S3M voice cue synchronization:
+	//   - ord=88 row=16 (+1.87s): voice "10 seconds to transmission..."
+	//   - ord=89 row=16..18 (+9.25s..10.99s): voice "Transmission..." + echo finishes!
+	// Hold pure mirror spheres & water ripples with ZERO sword visible until 10.95s (ScrollOff=0.808 places
+	// the visible window [0.808..1.027] just 1px before the sword tip at 0.028), then sweep the entire
+	// flaming vine sword across water, chrome face, cheek, and shoulder from 10.95s..29.0s!
+	const double ScrollT = FMath::Max(0.0, LocalT - 10.95);
+	const float ScrollOff = FMath::Fmod((float)(0.808 + ScrollT * 0.0415), 1.0f);
 
 	ScreenFXMat->SetScalarParameterValue(TEXT("Mode"), 10.0f);
 	ScreenFXMat->SetScalarParameterValue(TEXT("Time"), T);
@@ -1625,9 +1640,11 @@ void ASRDemoDirector::CaptureVerificationScreenshotIfRequested()
 		{ 327.5, TEXT("sr_09_plasma_4k.png") },
 		{ 364.5, TEXT("sr_10_plasma_cube.png") },
 		{ 392.0, TEXT("sr_10b_dots_mini.png") },
-		{ 430.5, TEXT("sr_11_water_sword.png") },
+		{ 424.0, TEXT("sr_11a_water_wait.png") },
+		{ 436.5, TEXT("sr_11_water_sword.png") },
 		{ 460.5, TEXT("sr_12_comanche_3d.png") },
 		{ 482.0, TEXT("sr_12b_jplogo_ice.png") },
+		{ 512.0, TEXT("sr_13a_u2e_trees.png") },
 		{ 527.5, TEXT("sr_13_u2e_city.png") },
 		{ 555.0, TEXT("sr_13b_u2e_fc_logo.png") },
 		{ 570.5, TEXT("sr_14_end_nuts.png") },

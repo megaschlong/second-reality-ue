@@ -142,10 +142,7 @@ def main():
     im.convert("RGBA").save(os.path.join(TEX_OUT, "lens_face.png"), optimize=True)
     print(f"  lens_face.png      -> {im.size} (native LENS/LENSPIC.LBM)")
 
-    # 4. END/PIC.LBM: Iconic Future Crew metallic hex nuts finale (native 320x400 Mode-X)
-    im = decode_lbm(os.path.join(REPO, "END/PIC.LBM"))
-    im.convert("RGBA").save(os.path.join(TEX_OUT, "end_nuts.png"), optimize=True)
-    print(f"  end_nuts.png       -> {im.size} (native END/PIC.LBM)")
+    # 4. END/PIC.LBM: Kept at 4K (2880x2160) from enhance_bitmaps_4k.py per user preference!
 
     # 5. ALKU/HOI.LBM: Marvel's panoramic moonlit mountain horizon for Alku, U2A & PAM (native 640x152)
     #    Low-res bitmap stars removed cleanly (replaced by local sky gradient); Alpha encodes sky mask (255=sky, 0=landmass)

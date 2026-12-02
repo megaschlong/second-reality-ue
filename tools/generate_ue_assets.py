@@ -604,19 +604,18 @@ else if (m < 5.5)
 }
 else if (m < 6.5)
 {
-    // MODE 6: FOREST - Authentic Native 1993 320x200 HILLBACK.CLX Moonlit Cobalt-Blue Clouds + Oak Trees
-    // with 4K Surface-Mapped Lavender-Silver Scroller (POS1..3.DAT UV map + exact pixel leaf occlusion)!
-    float2 bgPixUV = (floor(min(UV, 0.99999) * float2(320.0, 200.0)) + 0.5) / float2(320.0, 200.0);
-    float3 bg = Texture2DSampleLevel(MainTex, MainTexSampler, bgPixUV, 0.0).rgb;
+    // MODE 6: FOREST - Hybrid 2560x1920 HILLBACK.CLX (crisp low-res 1993 blue clouds + 4K high-res oak foliage)
+    // with 4K Surface-Mapped Lavender-Silver Scroller occluded cleanly behind the 4K foreground leaves!
+    float3 bg = Texture2DSample(MainTex, MainTexSampler, UV).rgb;
     float3 uvMask = Texture2DSample(AuxTex, AuxTexSampler, UV).rgb;
-    float surfMask = step(0.5, uvMask.b);
+    float surfMask = saturate(uvMask.b);
     float scrollOff = ParamA.z;
     float textU = frac(uvMask.r * (237.0 / 900.0) + scrollOff);
     float textV = saturate(uvMask.g);
     float ink = Texture2DSample(AuxTex2, AuxTex2Sampler, float2(textU, textV)).r * surfMask;
 
     // Exact HILLBACK.CLX +128 palette shift: moonlit blue clouds -> luminous lavender-silver / dusty-amethyst text,
-    // preserving cloud lighting contours and occluded cleanly behind foreground oak branches & leaves!
+    // preserving cloud lighting contours and occluded cleanly behind 4K foreground oak branches & leaves!
     float cloudLum = saturate(bg.b * 1.45 + bg.g * 0.45);
     float3 textCol = lerp(float3(0.045, 0.025, 0.085), float3(0.76, 0.56, 0.90), pow(cloudLum, 0.85));
     col = lerp(bg, textCol * (1.06 + Bass * 0.14), ink);
@@ -760,7 +759,7 @@ else if (m < 11.5)
 }
 else if (m < 12.5)
 {
-    // MODE 12: EndLogo - Native 1993 320x400 Iconic FUTURE CREW Hex Nuts + 4K Stars & Metallic Glint!
+    // MODE 12: EndLogo - 4K Iconic Metallic FUTURE CREW Hex Nuts + 4K Stars & Metallic Glint!
     float imgAspect = 4.0 / 3.0;
     float scaleX = aspect / imgAspect;
     float2 tuv = float2((UV.x - 0.5) * scaleX + 0.5, UV.y);
@@ -774,8 +773,7 @@ else if (m < 12.5)
     }
     if (tuv.x >= 0.0 && tuv.x <= 1.0 && tuv.y >= 0.0 && tuv.y <= 1.0)
     {
-        float2 pixUV = (floor(min(tuv, 0.99999) * float2(320.0, 400.0)) + 0.5) / float2(320.0, 400.0);
-        float3 nut = Texture2DSampleLevel(MainTex, MainTexSampler, pixUV, 0.0).rgb;
+        float3 nut = Texture2DSample(MainTex, MainTexSampler, tuv).rgb;
         float mask = smoothstep(0.02, 0.09, max(nut.r, max(nut.g, nut.b)));
         float glint = exp(-pow((UV.x - UV.y * 0.5 - frac(Time * 0.14) * 2.2 + 0.6) * 14.0, 2.0));
         col = lerp(col, nut * 1.15 + float3(0.45, 0.72, 1.1) * glint * 0.45, mask);

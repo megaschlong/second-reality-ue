@@ -90,7 +90,7 @@ void FSR3DSceneData::VisuCamMatrixToUE(const FSR3DMatrix& CamM, float Scale, FVe
 	OutRot = CamBasis.Rotator();
 }
 
-bool FSR3DSceneData::LoadFromFile(const FString& RelativePathFromData, float WorldScale)
+bool FSR3DSceneData::LoadFromFile(const FString& RelativePathFromData, float WorldScale, const TSet<int32>* AllowedGouraudIndices)
 {
 	const FString FullPath = FPaths::Combine(FSRTextureLoader::GetDataRootDir(), RelativePathFromData);
 	TArray<uint8> Bytes;
@@ -142,37 +142,46 @@ bool FSR3DSceneData::LoadFromFile(const FString& RelativePathFromData, float Wor
 		RawCols.SetNumUninitialized(NumTris * 4);
 		if (NumTris > 0 && !ReadBytes(RawCols.GetData(), NumTris * 4)) return false;
 
+		const bool bAllowGouraudForObj = (!AllowedGouraudIndices) || AllowedGouraudIndices->Contains((int32)i);
+
 		// Precompute smooth area-weighted vertex normals for Gouraud-shaded polygons (VISU flag 0x10 = F_GOURAUD)
-		// such as the U2E Future Crew 3D logo, flythrough spaceship (s01), trees, and U2A space fleet!
+		// on permitted meshes (e.g., U2E spaceship s01 & Future Crew 3D logo, U2A space fleet), while keeping
+		// U2E buildings, ground, and trees strictly flat-shaded!
 		TArray<FVector> SmoothNormals;
 		SmoothNormals.Init(FVector::ZeroVector, NumVerts);
-		for (uint32 t = 0; t < NumTris; ++t)
+		bool bObjHasGouraud = false;
+		if (bAllowGouraudForObj)
 		{
-			const uint8 Flags = RawCols[t * 4 + 3];
-			if ((Flags & 16) == 0) continue;
+			for (uint32 t = 0; t < NumTris; ++t)
+			{
+				const uint8 Flags = RawCols[t * 4 + 3];
+				if ((Flags & 16) == 0) continue;
+				bObjHasGouraud = true;
 
-			const uint32 I0 = RawTris[t * 3 + 0];
-			const uint32 I1 = RawTris[t * 3 + 1];
-			const uint32 I2 = RawTris[t * 3 + 2];
-			if (I0 >= NumVerts || I1 >= NumVerts || I2 >= NumVerts) continue;
+				const uint32 I0 = RawTris[t * 3 + 0];
+				const uint32 I1 = RawTris[t * 3 + 1];
+				const uint32 I2 = RawTris[t * 3 + 2];
+				if (I0 >= NumVerts || I1 >= NumVerts || I2 >= NumVerts) continue;
 
-			const FVector V0 = VisuToUE(RawVerts[I0].X, RawVerts[I0].Y, RawVerts[I0].Z, WorldScale);
-			const FVector V1 = VisuToUE(RawVerts[I1].X, RawVerts[I1].Y, RawVerts[I1].Z, WorldScale);
-			const FVector V2 = VisuToUE(RawVerts[I2].X, RawVerts[I2].Y, RawVerts[I2].Z, WorldScale);
-			// Area-weighted normal (matching left-handed UE5 winding V0, V2, V1)
-			const FVector AreaN = FVector::CrossProduct(V2 - V0, V1 - V0);
-			SmoothNormals[I0] += AreaN;
-			SmoothNormals[I1] += AreaN;
-			SmoothNormals[I2] += AreaN;
+				const FVector V0 = VisuToUE(RawVerts[I0].X, RawVerts[I0].Y, RawVerts[I0].Z, WorldScale);
+				const FVector V1 = VisuToUE(RawVerts[I1].X, RawVerts[I1].Y, RawVerts[I1].Z, WorldScale);
+				const FVector V2 = VisuToUE(RawVerts[I2].X, RawVerts[I2].Y, RawVerts[I2].Z, WorldScale);
+				// Area-weighted normal (matching left-handed UE5 winding V0, V2, V1)
+				const FVector AreaN = FVector::CrossProduct(V2 - V0, V1 - V0);
+				SmoothNormals[I0] += AreaN;
+				SmoothNormals[I1] += AreaN;
+				SmoothNormals[I2] += AreaN;
+			}
+			for (uint32 v = 0; v < NumVerts; ++v)
+			{
+				SmoothNormals[v] = SmoothNormals[v].GetSafeNormal();
+			}
 		}
-		for (uint32 v = 0; v < NumVerts; ++v)
-		{
-			SmoothNormals[v] = SmoothNormals[v].GetSafeNormal();
-		}
 
-		// Build triangles: flat face normal for flat buildings/platforms, smooth vertex normals for F_GOURAUD meshes!
+		// Build triangles: flat face normal for buildings/ground/trees, smooth vertex normals for permitted F_GOURAUD meshes!
 		FSR3DObjectMesh Mesh;
 		Mesh.ObjId = ObjId;
+		Mesh.bIsGouraudObject = bObjHasGouraud;
 		Mesh.Vertices.Reserve(NumTris * 3);
 		Mesh.Triangles.Reserve(NumTris * 3);
 		Mesh.Normals.Reserve(NumTris * 3);
@@ -192,7 +201,7 @@ bool FSR3DSceneData::LoadFromFile(const FString& RelativePathFromData, float Wor
 
 			// Reverse winding for left-handed UE5
 			const FVector FlatN = FVector::CrossProduct(V2 - V0, V1 - V0).GetSafeNormal();
-			const bool bGouraud = (RawCols[t * 4 + 3] & 16) != 0;
+			const bool bGouraud = bAllowGouraudForObj && ((RawCols[t * 4 + 3] & 16) != 0);
 			const FVector N0 = (bGouraud && !SmoothNormals[I0].IsNearlyZero()) ? SmoothNormals[I0] : FlatN;
 			const FVector N2 = (bGouraud && !SmoothNormals[I2].IsNearlyZero()) ? SmoothNormals[I2] : FlatN;
 			const FVector N1 = (bGouraud && !SmoothNormals[I1].IsNearlyZero()) ? SmoothNormals[I1] : FlatN;
