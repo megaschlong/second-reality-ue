@@ -294,7 +294,7 @@ def enhance_hero_artworks():
 
 
 def restitch_ost():
-    print("\n=== Re-stitching SecondReality_OST.wav with exact Act 1 = 116.50s ===")
+    print("\n=== Re-stitching SecondReality_OST.wav with exact Act 1 = 109.00s ===")
     SR = 48000
     def load_wav_f32(path):
         with wave.open(path, "rb") as wf:
@@ -316,8 +316,10 @@ def restitch_ost():
     main_trk = load_wav_f32(os.path.join(AUDIO_SRC, "Music1_Main.wav"))
     end_trk = load_wav_f32(os.path.join(AUDIO_SRC, "Music0_End.wav"))
 
-    # Act 1 = 116.50s (full BegLogo 106.75..116.50s!), Act 2 = 382.00s, Act 3 = 252.00s -> Total 750.50s!
-    seg1 = trim_fade(intro,    116.5, 1.5, 0.02)
+    # Act 1 = 109.00s (Music0 finishes decaying at 108.5s right after BegLogo white-fade reveal!),
+    # Act 2 = 382.00s (109.0..491.0s; M1 starts over BegLogo, chessboard slams bottom at M1 7.615s = 116.615s!),
+    # Act 3 = 252.00s (491.0..743.0s) -> Total 743.00s!
+    seg1 = trim_fade(intro,    109.0, 0.8, 0.02)
     seg2 = trim_fade(main_trk, 382.0, 2.0, 0.02)
     seg3 = trim_fade(end_trk,  252.0, 3.5, 0.02)
 
@@ -333,7 +335,7 @@ def restitch_ost():
         wf.setsampwidth(2)
         wf.setframerate(SR)
         wf.writeframes(pcm16.tobytes())
-    print(f"  Saved {ost_path}: {len(pcm16)/SR:.2f}s (Act1=0..116.5s, Act2=116.5..498.5s, Act3=498.5..750.5s)")
+    print(f"  Saved {ost_path}: {len(pcm16)/SR:.2f}s (Act1=0..109.0s, Act2=109.0..491.0s, Act3=491.0..743.0s)")
 
 
 if __name__ == "__main__":

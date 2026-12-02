@@ -855,7 +855,10 @@ void ASRDemoDirector::UpdateScene_PAM(double LocalT, float Bass, float Mid)
 
 void ASRDemoDirector::UpdateScene_BegLogo(double LocalT, float Bass, float Mid)
 {
-	// 106.75s .. 116.50s (9.75s): SECOND REALITY metallic blue beast title emerging from whiteout!
+	// 106.75s .. 116.07s (9.32s): SECOND REALITY metallic blue beast title emerging from whiteout!
+	// Authentic U2.ASM + GLENZ/MAIN.C timing: MUSIC1 starts at 109.00s (LocalT=2.25s) while the title
+	// stays on screen through both opening bass stabs, then wipes to black on the rising drum roll
+	// (115.52..116.07s / M1 6.52..7.07s) right before the chessboard drops onto the M1 7.615s bass drop!
 	DemoCamera->SetWorldLocationAndRotation(FVector::ZeroVector, FRotator::ZeroRotator);
 	DemoCamera->SetFieldOfView(65.0f);
 	PositionScreenBackdrop(250.0f, 65.0f);
@@ -863,7 +866,7 @@ void ASRDemoDirector::UpdateScene_BegLogo(double LocalT, float Bass, float Mid)
 	if (!ScreenFXMat) return;
 	// Exact BEG/BEG.C 128-frame @ 70Hz = 1.83s reveal from pure white!
 	const float FlashDecay = FMath::Clamp(1.0f - (float)(LocalT / 1.83), 0.0f, 1.0f);
-	const float FadeOut = FMath::Clamp((float)((9.75 - LocalT) / 1.6), 0.0f, 1.0f);
+	const float FadeOut = FMath::Clamp((float)((9.32 - LocalT) / 0.55), 0.0f, 1.0f);
 	ScreenFXMat->SetScalarParameterValue(TEXT("Mode"), 3.0f);
 	ScreenFXMat->SetScalarParameterValue(TEXT("Time"), (float)LocalT);
 	ScreenFXMat->SetScalarParameterValue(TEXT("Fade"), FadeOut);
@@ -926,8 +929,13 @@ static FVector EvalGlenzJiggleScale(float BouncePhase, float T, float Energy, fl
 
 void ASRDemoDirector::UpdateScene_Glenz(double LocalT, float Bass, float Mid)
 {
-	// 116.50s .. 161.04s (44.54s) — Beat drop at LocalT = 7.62s!
-	// Dead-level camera so the chessboard rests 100% horizontal & FLUSH touching the bottom edge of the 16:9 4K screen!
+	// 116.07s .. 153.54s (37.47s, M1 7.07s .. 44.54s)
+	// Exact GLENZ/MAIN.C sync:
+	//  - LocalT = 0.000s (M1 7.070s): chessboard starts dropping from top
+	//  - LocalT = 0.545s (M1 7.615s, Order 4 Row 0 MASSIVE BASS DROP): front edge SLAMS into bottom of screen!
+	//  - LocalT = 0.545s .. 2.55s: authentic 2/3-restitution bounces settling flush on screen bottom
+	//  - LocalT = 4.21s  (M1 11.28s, dis_getmframe()==333 / Order 5 Row 0): Glenz Crystal A drops in!
+	//  - LocalT = 11.60s (M1 18.67s, Order 7 Row 0): Glenz Crystal B drops in!
 	const float Fov = 60.0f;
 	DemoCamera->SetWorldLocationAndRotation(FVector(-840.0f, 0.0f, 280.0f), FRotator(-13.4f, 0.0f, 0.0f));
 	DemoCamera->SetFieldOfView(Fov);
@@ -936,7 +944,7 @@ void ASRDemoDirector::UpdateScene_Glenz(double LocalT, float Bass, float Mid)
 	PositionScreenBackdrop(12000.0f, Fov);
 	if (ScreenFXMat)
 	{
-		const float FadeOut = FMath::Clamp((float)((44.54 - LocalT) / 1.2), 0.0f, 1.0f);
+		const float FadeOut = FMath::Clamp((float)((37.47 - LocalT) / 1.2), 0.0f, 1.0f);
 		ScreenFXMat->SetScalarParameterValue(TEXT("Mode"), 0.0f);
 		ScreenFXMat->SetScalarParameterValue(TEXT("Time"), (float)LocalT);
 		ScreenFXMat->SetScalarParameterValue(TEXT("Fade"), FadeOut);
@@ -945,19 +953,19 @@ void ASRDemoDirector::UpdateScene_Glenz(double LocalT, float Bass, float Mid)
 	}
 
 	// Authentic GLENZ/MAIN.C dropping chessboard:
-	//  - Back edge (X = +480) drops consistently & smoothly down to the horizon (Z = 0)
-	//  - Front edge (X = -410) drops and bounces 5-6 lively times off the bottom edge of the screen (restitution 0.70)
-	//  - Both settle dead-flat at Z = 0 with the front edge flush across the entire bottom edge!
+	//  - Gravity = 2*185 / (0.545^2) = 1245.7 -> TFirst = 0.545s (exact 38 frames @ 70Hz, hitting dead-on M1 7.615s bass drop!)
+	//  - Restitution = 2/3 (0.667) -> 5-6 lively bounces matching GLENZ/MAIN.C ya = -ya*2/3
+	//  - Both edges settle dead-flat at Z = 0 with the front edge flush across the entire bottom edge!
 	const float FloorT = (float)LocalT;
-	const float ZFront = EvalDampedFloorBounceZ(FloorT, 185.0f, 760.0f, 0.70f);
-	const float BackDropFrac = FMath::Clamp(1.0f - FloorT / 1.45f, 0.0f, 1.0f);
-	const float ZBack = 250.0f * FMath::Pow(BackDropFrac, 1.55f) + ZFront * 0.06f;
+	const float ZFront = EvalDampedFloorBounceZ(FloorT, 185.0f, 1245.7f, 0.667f);
+	const float BackDropFrac = FMath::Clamp(1.0f - FloorT / 1.05f, 0.0f, 1.0f);
+	const float ZBack = 210.0f * FMath::Pow(BackDropFrac, 1.60f) + ZFront * 0.12f;
 
 	const float FloorCenterZ = 0.5f * (ZFront + ZBack);
 	const float FloorPitchRad = FMath::Atan2(ZBack - ZFront, 890.0f);
 	const float FloorPitchDeg = FMath::RadiansToDegrees(FloorPitchRad);
 	const float ScaleX = 1.0f / FMath::Max(0.5f, FMath::Cos(FloorPitchRad));
-	const float FadeOut = FMath::Clamp((float)((44.54 - LocalT) / 1.2), 0.0f, 1.0f);
+	const float FadeOut = FMath::Clamp((float)((37.47 - LocalT) / 1.2), 0.0f, 1.0f);
 
 	// Front edge (HalfD=445) at X = 35 - 445 = -410 sits 100% flush across the entire bottom edge when settled!
 	GlenzFloorMesh->SetWorldLocationAndRotation(FVector(35.0f, 0.0f, FloorCenterZ), FRotator(FloorPitchDeg, 0.0f, 0.0f));
@@ -981,9 +989,9 @@ void ASRDemoDirector::UpdateScene_Glenz(double LocalT, float Bass, float Mid)
 
 	// Richly colored, semi-transparent, super-jiggly additive Glenz Crystal A (Electric Cobalt Blue / Deep Cyan)
 	// World-space jelly squash/stretch applied on GlenzJiggleRootA AFTER local rotation on GlenzCrystalA!
-	if (LocalT >= 7.2)
+	if (LocalT >= 4.21)
 	{
-		const float T = (float)(LocalT - 7.2);
+		const float T = (float)(LocalT - 4.21);
 		const float Entry = FMath::Clamp(T / 0.9f, 0.0f, 1.0f);
 		const float BouncePhase = FMath::Fmod(T * 1.28f, 1.0f);
 		const FVector JiggleScale = FMath::Lerp(FVector(1.0f), EvalGlenzJiggleScale(BouncePhase, T, Bass, 0.0f), Entry);
@@ -1005,9 +1013,9 @@ void ASRDemoDirector::UpdateScene_Glenz(double LocalT, float Bass, float Mid)
 	}
 
 	// Second richly colored, super-jiggly additive Glenz Crystal B (Ruby Crimson / Fiery Amber-Gold)
-	if (LocalT >= 15.0)
+	if (LocalT >= 11.60)
 	{
-		const float T = (float)(LocalT - 15.0);
+		const float T = (float)(LocalT - 11.60);
 		const float Entry = FMath::Clamp(T / 1.0f, 0.0f, 1.0f);
 		const float BouncePhase = FMath::Fmod(T * 1.28f + 0.42f, 1.0f);
 		const FVector JiggleScale = FMath::Lerp(FVector(1.0f), EvalGlenzJiggleScale(BouncePhase, T, Mid, 2.1f), Entry);

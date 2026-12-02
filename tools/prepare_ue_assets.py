@@ -125,42 +125,43 @@ def enhance_for_4k(im, scale=4, aspect_y_mul=1.0, chroma_key_black=False):
     return hi.convert("RGBA")
 
 
-print("=== 1. Extracting & enhancing original artwork for 4K ===")
-ART_SPECS = [
-    # (out_name, repo_rel, scale, aspect_y_mul, crop_box, chroma_key_black)
-    ("alku_horizon.png", "ALKU/HOI.LBM", 4, 1.0, (0, 0, 640, 152), False),
-    ("beg_title.png", "BEG/SRTITLE.LBM", 4, 0.58, None, False),      # 320x400 mode-X -> ~4:3/widescreen
-    ("glenz_floor.png", "GLENZ/FC.LBM", 4, 1.0, (0, 0, 320, 112), False),
-    ("forest_hills.png", "FOREST/HILLBACK.LBM", 4, 1.2, None, False),
-    ("lens_face.png", "LENS/LENSPIC.LBM", 4, 1.2, None, False),
-    ("water_bg.png", "WATER/FINAL.LBM", 4, 1.2, None, False),
-    ("water_sword.png", "WATER/SWORD.LBM", 4, 1.0, (0, 0, 400, 46), True),
-    ("coman_sky.png", "COMAN/COMBG.LBM", 4, 1.2, None, False),
-    ("jplogo_ice.png", "JPLOGO/ICEKNGDM.LBM", 4, 0.6, (70, 0, 256, 400), False),
-    ("end_nuts.png", "END/PIC.LBM", 4, 0.6, None, False),
-    ("u2a_bg.png", "VISU/C/U2ABG.LBM", 4, 1.2, (0, 24, 320, 176), False),
-]
+def build_artwork():
+    print("=== 1. Extracting & enhancing original artwork for 4K ===")
+    ART_SPECS = [
+        # (out_name, repo_rel, scale, aspect_y_mul, crop_box, chroma_key_black)
+        ("alku_horizon.png", "ALKU/HOI.LBM", 4, 1.0, (0, 0, 640, 152), False),
+        ("beg_title.png", "BEG/SRTITLE.LBM", 4, 0.58, None, False),      # 320x400 mode-X -> ~4:3/widescreen
+        ("glenz_floor.png", "GLENZ/FC.LBM", 4, 1.0, (0, 0, 320, 112), False),
+        ("forest_hills.png", "FOREST/HILLBACK.LBM", 4, 1.2, None, False),
+        ("lens_face.png", "LENS/LENSPIC.LBM", 4, 1.2, None, False),
+        ("water_bg.png", "WATER/FINAL.LBM", 4, 1.2, None, False),
+        ("water_sword.png", "WATER/SWORD.LBM", 4, 1.0, (0, 0, 400, 46), True),
+        ("coman_sky.png", "COMAN/COMBG.LBM", 4, 1.2, None, False),
+        ("jplogo_ice.png", "JPLOGO/ICEKNGDM.LBM", 4, 0.6, (70, 0, 256, 400), False),
+        ("end_nuts.png", "END/PIC.LBM", 4, 0.6, None, False),
+        ("u2a_bg.png", "VISU/C/U2ABG.LBM", 4, 1.2, (0, 24, 320, 176), False),
+    ]
 
-for out_name, rel, sc, aym, crop, ck in ART_SPECS:
-    im = decode_lbm(os.path.join(REPO, rel))
-    if crop:
-        im = im.crop(crop)
-    hi = enhance_for_4k(im, scale=sc, aspect_y_mul=aym, chroma_key_black=ck)
-    outp = os.path.join(TEX_OUT, out_name)
-    hi.save(outp, optimize=True)
-    print(f"  {out_name:20s} -> {hi.size} (from {rel})")
+    for out_name, rel, sc, aym, crop, ck in ART_SPECS:
+        im = decode_lbm(os.path.join(REPO, rel))
+        if crop:
+            im = im.crop(crop)
+        hi = enhance_for_4k(im, scale=sc, aspect_y_mul=aym, chroma_key_black=ck)
+        outp = os.path.join(TEX_OUT, out_name)
+        hi.save(outp, optimize=True)
+        print(f"  {out_name:20s} -> {hi.size} (from {rel})")
 
-# Credit thumbnails
-cred_src_dir = os.path.join(REPO, "CREDITS/PICS")
-cred_count = 0
-for fn in sorted(os.listdir(cred_src_dir)):
-    if fn.upper().endswith(".LBM"):
-        im = decode_lbm(os.path.join(cred_src_dir, fn))
-        hi = enhance_for_4k(im, scale=4, aspect_y_mul=1.0, chroma_key_black=False)
-        out_fn = os.path.splitext(fn)[0].lower() + ".png"
-        hi.save(os.path.join(CRED_OUT, out_fn), optimize=True)
-        cred_count += 1
-print(f"  Credits thumbnails: {cred_count} enhanced PNGs saved.")
+    # Credit thumbnails
+    cred_src_dir = os.path.join(REPO, "CREDITS/PICS")
+    cred_count = 0
+    for fn in sorted(os.listdir(cred_src_dir)):
+        if fn.upper().endswith(".LBM"):
+            im = decode_lbm(os.path.join(cred_src_dir, fn))
+            hi = enhance_for_4k(im, scale=4, aspect_y_mul=1.0, chroma_key_black=False)
+            out_fn = os.path.splitext(fn)[0].lower() + ".png"
+            hi.save(os.path.join(CRED_OUT, out_fn), optimize=True)
+            cred_count += 1
+    print(f"  Credits thumbnails: {cred_count} enhanced PNGs saved.")
 
 
 # ---------------------------------------------------------------------------
@@ -371,78 +372,83 @@ def export_visu_scene(scene_name, out_path):
     print(f"  {scene_name}.sr3d: {len(objects)} objects, {total_tris} tris, {len(frames)} frames, Y range=[{min(ys) if ys else 0}, {max(ys) if ys else 0}]")
 
 
-print("\n=== 2. Exporting original VISU 3D scenes (U2A & U2E) ===")
-export_visu_scene("U2A", os.path.join(MESH_OUT, "u2a.sr3d"))
-export_visu_scene("U2E", os.path.join(MESH_OUT, "u2e.sr3d"))
+def build_all():
+    build_artwork()
+
+    print("\n=== 2. Exporting original VISU 3D scenes (U2A & U2E) ===")
+    export_visu_scene("U2A", os.path.join(MESH_OUT, "u2a.sr3d"))
+    export_visu_scene("U2E", os.path.join(MESH_OUT, "u2e.sr3d"))
+
+    # ---------------------------------------------------------------------------
+    # 3. Master Seamless 48kHz Stereo Soundtrack
+    # ---------------------------------------------------------------------------
+    print("\n=== 3. Building seamless master 48kHz stereo soundtrack ===")
+    def load_wav_f32(path):
+        with wave.open(path, "rb") as wf:
+            sr = wf.getframerate()
+            ch = wf.getnchannels()
+            n = wf.getnframes()
+            raw = wf.readframes(n)
+        arr = np.frombuffer(raw, dtype=np.int16).astype(np.float32).reshape(-1, ch) / 32768.0
+        return sr, arr
+
+    sr0, intro = load_wav_f32(os.path.join(AUDIO_SRC, "Music0_Intro.wav"))
+    sr1, main_trk = load_wav_f32(os.path.join(AUDIO_SRC, "Music1_Main.wav"))
+    sr2, end_trk = load_wav_f32(os.path.join(AUDIO_SRC, "Music0_End.wav"))
+    assert sr0 == sr1 == sr2 == 48000
+    SR = 48000
+
+    def trim_fade(arr, dur_sec, fade_out_sec, fade_in_sec=0.0):
+        n = min(len(arr), int(round(dur_sec * SR)))
+        out = arr[:n].copy()
+        if fade_in_sec > 0:
+            fi = min(n, int(round(fade_in_sec * SR)))
+            out[:fi] *= np.linspace(0.0, 1.0, fi, dtype=np.float32)[:, None]
+        if fade_out_sec > 0:
+            fo = min(n, int(round(fade_out_sec * SR)))
+            out[n-fo:] *= np.linspace(1.0, 0.0, fo, dtype=np.float32)[:, None]
+        return out
+
+    # Exact cut lengths aligned to music structure (matching SRTimeline.h & enhance_bitmaps_4k.py):
+    # Act 1 (Intro + U2A + PAM + BEGLOGO reveal): 109.00s (Music0 finishes decaying right after BegLogo white-fade)
+    # Act 2 (BEGLOGO hold + Glenz .. JPLogo):     382.00s (109.00..491.00s)
+    # Act 3 (U2E City + End + Credits + EndScrl): 252.00s (491.00..743.00s)
+    seg1 = trim_fade(intro,    109.0, 0.8, 0.02)
+    seg2 = trim_fade(main_trk, 382.0, 2.0, 0.02)
+    seg3 = trim_fade(end_trk,  252.0, 3.5, 0.02)
+
+    master = np.concatenate([seg1, seg2, seg3], axis=0)
+    peak = float(np.max(np.abs(master)))
+    if peak > 0:
+        master = master * (0.90 / peak)
+    pcm16 = np.clip(master * 32767.0, -32768, 32767).astype(np.int16)
+
+    ost_path = os.path.join(AUDIO_OUT, "SecondReality_OST.wav")
+    with wave.open(ost_path, "wb") as wf:
+        wf.setnchannels(2)
+        wf.setsampwidth(2)
+        wf.setframerate(SR)
+        wf.writeframes(pcm16.tobytes())
+
+    print(f"  Saved {ost_path}: {len(pcm16)/SR:.2f}s ({os.path.getsize(ost_path)/1e6:.1f} MB), peak normalized to -0.9 dBFS")
+    print(f"  Act 1 (Music0 Intro): 0.00s .. 109.00s")
+    print(f"  Act 2 (Music1 Main):  109.00s .. 491.00s")
+    print(f"  Act 3 (Music0 End):   491.00s .. 743.00s")
+
+    # ---------------------------------------------------------------------------
+    # 4. Endscroller text
+    # ---------------------------------------------------------------------------
+    print("\n=== 4. Exporting Endscroller text ===")
+    raw_txt = open(os.path.join(REPO, "MAIN/DATA/ENDSCROL.TXT"), "rb").read().decode("cp437", errors="ignore")
+    clean_lines = []
+    for line in raw_txt.replace("\r\n", "\n").split("\n"):
+        # Strip original scroll-speed control codes like "[15"
+        if line.strip().startswith("[") and line.strip()[1:].isdigit():
+            continue
+        clean_lines.append(line)
+    open(os.path.join(TEXT_OUT, "endscrol.txt"), "w", encoding="utf-8").write("\n".join(clean_lines))
+    print(f"  Saved endscrol.txt ({len(clean_lines)} lines)")
 
 
-# ---------------------------------------------------------------------------
-# 3. Master Seamless 48kHz Stereo Soundtrack
-# ---------------------------------------------------------------------------
-print("\n=== 3. Building seamless master 48kHz stereo soundtrack ===")
-def load_wav_f32(path):
-    with wave.open(path, "rb") as wf:
-        sr = wf.getframerate()
-        ch = wf.getnchannels()
-        n = wf.getnframes()
-        raw = wf.readframes(n)
-    arr = np.frombuffer(raw, dtype=np.int16).astype(np.float32).reshape(-1, ch) / 32768.0
-    return sr, arr
-
-sr0, intro = load_wav_f32(os.path.join(AUDIO_SRC, "Music0_Intro.wav"))
-sr1, main_trk = load_wav_f32(os.path.join(AUDIO_SRC, "Music1_Main.wav"))
-sr2, end_trk = load_wav_f32(os.path.join(AUDIO_SRC, "Music0_End.wav"))
-assert sr0 == sr1 == sr2 == 48000
-SR = 48000
-
-def trim_fade(arr, dur_sec, fade_out_sec, fade_in_sec=0.0):
-    n = min(len(arr), int(round(dur_sec * SR)))
-    out = arr[:n].copy()
-    if fade_in_sec > 0:
-        fi = min(n, int(round(fade_in_sec * SR)))
-        out[:fi] *= np.linspace(0.0, 1.0, fi, dtype=np.float32)[:, None]
-    if fade_out_sec > 0:
-        fo = min(n, int(round(fade_out_sec * SR)))
-        out[n-fo:] *= np.linspace(1.0, 0.0, fo, dtype=np.float32)[:, None]
-    return out
-
-# Exact cut lengths aligned to music structure:
-# Act 1 (Intro + U2A + PAM + BEGLOGO): 114.00s (ends cleanly during BEGLOGO fadeout)
-# Act 2 (Glenz .. JPLogo):             382.00s (ends cleanly on final chords of JPLogo)
-# Act 3 (U2E City + End + Credits + EndScrl): 252.00s (covers full U2E 65s + End 16s + Credits 72s + EndScrl 99s)
-seg1 = trim_fade(intro,    114.0, 1.5, 0.02)
-seg2 = trim_fade(main_trk, 382.0, 2.0, 0.02)
-seg3 = trim_fade(end_trk,  252.0, 3.5, 0.02)
-
-master = np.concatenate([seg1, seg2, seg3], axis=0)
-peak = float(np.max(np.abs(master)))
-if peak > 0:
-    master = master * (0.90 / peak)
-pcm16 = np.clip(master * 32767.0, -32768, 32767).astype(np.int16)
-
-ost_path = os.path.join(AUDIO_OUT, "SecondReality_OST.wav")
-with wave.open(ost_path, "wb") as wf:
-    wf.setnchannels(2)
-    wf.setsampwidth(2)
-    wf.setframerate(SR)
-    wf.writeframes(pcm16.tobytes())
-
-print(f"  Saved {ost_path}: {len(pcm16)/SR:.2f}s ({os.path.getsize(ost_path)/1e6:.1f} MB), peak normalized to -0.9 dBFS")
-print(f"  Act 1 (Music0 Intro): 0.00s .. 114.00s")
-print(f"  Act 2 (Music1 Main):  114.00s .. 496.00s")
-print(f"  Act 3 (Music0 End):   496.00s .. 748.00s")
-
-
-# ---------------------------------------------------------------------------
-# 4. Endscroller text
-# ---------------------------------------------------------------------------
-print("\n=== 4. Exporting Endscroller text ===")
-raw_txt = open(os.path.join(REPO, "MAIN/DATA/ENDSCROL.TXT"), "rb").read().decode("cp437", errors="ignore")
-clean_lines = []
-for line in raw_txt.replace("\r\n", "\n").split("\n"):
-    # Strip original scroll-speed control codes like "[15"
-    if line.strip().startswith("[") and line.strip()[1:].isdigit():
-        continue
-    clean_lines.append(line)
-open(os.path.join(TEXT_OUT, "endscrol.txt"), "w", encoding="utf-8").write("\n".join(clean_lines))
-print(f"  Saved endscrol.txt ({len(clean_lines)} lines)")
+if __name__ == "__main__":
+    build_all()

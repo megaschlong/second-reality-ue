@@ -42,7 +42,7 @@ private:
 	int32 SampleRate = 48000;
 	int32 NumChannels = 2;
 	int64 TotalFrames = 0;
-	double TotalDurationSec = 748.0;
+	double TotalDurationSec = 743.0;
 
 	int64 QueuedFrameCursor = 0;
 	double CurrentTimeSec = 0.0;
