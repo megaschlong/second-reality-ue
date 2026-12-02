@@ -241,9 +241,10 @@ void ASRDemoDirector::LoadAllAssets()
 		{ TEXT("water_bg"),     TEXT("Textures/water_bg.png"),     false, false },
 		{ TEXT("water_sword"),  TEXT("Textures/water_sword.png"),  false, false },
 		{ TEXT("coman_sky"),    TEXT("Textures/coman_sky.png"),    true,  false },
-		{ TEXT("jplogo_ice"),   TEXT("Textures/jplogo_ice.png"),   false, true  },
-		{ TEXT("end_nuts"),     TEXT("Textures/end_nuts.png"),     false, false },
-		{ TEXT("u2a_bg"),       TEXT("Textures/u2a_bg.png"),       false, true  },
+		{ TEXT("jplogo_ice"),      TEXT("Textures/jplogo_ice.png"),      false, true  },
+		{ TEXT("end_nuts"),        TEXT("Textures/end_nuts.png"),        false, false },
+		{ TEXT("u2a_bg"),          TEXT("Textures/u2a_bg.png"),          false, true  },
+		{ TEXT("crayon_remaster"), TEXT("Textures/crayon_remaster.png"), false, false },
 	};
 	for (const FTexSpec& S : Specs)
 	{
@@ -1621,6 +1622,7 @@ void ASRDemoDirector::CaptureVerificationScreenshotIfRequested()
 
 	// Key iconic timestamps to capture and inspect visually (updated to exact MUSIC0.S3M cues!)
 	static const struct { double TimeSec; const TCHAR* Filename; } Shots[] = {
+		{  27.0, TEXT("sr_00a_alku_assembly93.png") },
 		{  33.0, TEXT("sr_00_alku_dolby.png") },
 		{  49.0, TEXT("sr_01_alku_horizon.png") },
 		{  93.5, TEXT("sr_02_u2a_spaceships.png") },
@@ -1808,4 +1810,13 @@ float ASRDemoDirector::GetMidEnergy() const
 UTexture2D* ASRDemoDirector::GetCreditTexture(int32 CardIndex) const
 {
 	return CreditTextures.IsValidIndex(CardIndex) ? CreditTextures[CardIndex].Get() : nullptr;
+}
+
+UTexture2D* ASRDemoDirector::GetCrayonRemasterTexture() const
+{
+	if (const TObjectPtr<UTexture2D>* Found = Textures.Find(TEXT("crayon_remaster")))
+	{
+		return Found->Get();
+	}
+	return nullptr;
 }

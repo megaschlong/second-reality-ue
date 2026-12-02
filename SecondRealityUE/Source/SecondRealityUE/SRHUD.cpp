@@ -86,8 +86,29 @@ void ASRHUD::DrawAlkuTitles(ASRDemoDirector* Dir, double LocalT, float W, float 
 		const float A = ComputeFadeEnvelope(LocalT, 24.0, 29.6, 1.0, 1.0);
 		if (A > 0.005f)
 		{
-			DrawCrispCenteredText(TEXT("First Presented"), W * 0.5f, H * 0.43f, SubPx, false, SilverBlue, A);
-			DrawCrispCenteredText(TEXT("at Assembly '93"), W * 0.5f, H * 0.54f, BigPx, true, GoldTint, A);
+			DrawCrispCenteredText(TEXT("First Presented"), W * 0.5f, H * 0.41f, SubPx, false, SilverBlue, A);
+			DrawCrispCenteredText(TEXT("at Assembly '93"), W * 0.5f, H * 0.52f, BigPx, true, GoldTint, A);
+
+			// Hand-scribbled wax-crayon note below at a slight upward-right angle: "and now remaster by AI"
+			const float CrayonA = ComputeFadeEnvelope(LocalT, 24.45, 29.6, 0.75, 1.0);
+			if (CrayonA > 0.005f && Dir)
+			{
+				if (UTexture2D* CrayonTex = Dir->GetCrayonRemasterTexture())
+				{
+					if (CrayonTex->GetResource())
+					{
+						const float TexW = (float)FMath::Max(1, CrayonTex->GetSizeX());
+						const float TexH = (float)FMath::Max(1, CrayonTex->GetSizeY());
+						const float DrawW = 680.0f * Unit;
+						const float DrawH = DrawW * (TexH / TexW);
+						const float DrawX = W * 0.5f - DrawW * 0.5f + 22.0f * Unit;
+						const float DrawY = H * 0.68f - DrawH * 0.5f;
+						FCanvasTileItem Tile(FVector2D(DrawX, DrawY), CrayonTex->GetResource(), FVector2D(DrawW, DrawH), FLinearColor(1.0f, 1.0f, 1.0f, CrayonA));
+						Tile.BlendMode = SE_BLEND_Translucent;
+						Canvas->DrawItem(Tile);
+					}
+				}
+			}
 		}
 	}
 

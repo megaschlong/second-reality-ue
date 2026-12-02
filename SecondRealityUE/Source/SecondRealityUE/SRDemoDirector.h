@@ -47,6 +47,7 @@ public:
 	float GetBassEnergy() const;
 	float GetMidEnergy() const;
 	UTexture2D* GetCreditTexture(int32 CardIndex) const;
+	UTexture2D* GetCrayonRemasterTexture() const;
 	const TArray<FString>& GetEndScrollerLines() const { return EndScrollerLines; }
 
 	// Automated screenshot capture helper (for CLI verification via -SRCaptureShots)
