@@ -20,7 +20,7 @@ os.makedirs(TEX_OUT, exist_ok=True)
 os.makedirs(CRED_OUT, exist_ok=True)
 
 
-def decode_lbm(path):
+def decode_lbm_indexed(path):
     data = open(path, "rb").read()
     form_type = data[8:12]
     pos = 12
@@ -60,7 +60,7 @@ def decode_lbm(path):
         need = rb * h
         if len(pixels_raw) < need:
             pixels_raw = pixels_raw + bytes(need - len(pixels_raw))
-        arr = np.frombuffer(pixels_raw[:need], dtype=np.uint8).reshape(h, rb)[:, :w]
+        arr = np.frombuffer(pixels_raw[:need], dtype=np.uint8).reshape(h, rb)[:, :w].copy()
     else:
         pb = ((w + 15) // 16) * 2
         rs = pb * (nplanes + (1 if masking == 1 else 0))
@@ -76,7 +76,52 @@ def decode_lbm(path):
         full_cmap[:, 0] = full_cmap[:, 1] = full_cmap[:, 2] = np.arange(256, dtype=np.uint8)
     else:
         full_cmap[:min(256, len(cmap))] = cmap[:256]
+    return arr, full_cmap
+
+
+def decode_lbm(path):
+    arr, full_cmap = decode_lbm_indexed(path)
     return Image.fromarray(full_cmap[arr], mode="RGB")
+
+
+def build_starless_horizon_rgba(path):
+    """
+    Decode ALKU/HOI.LBM (cropped 640x152):
+      - Palette 1..11 & 48..52 are exclusively painted stars -> replaced cleanly with local sky color
+      - Palette 22..47 are the deep night sky & violet twilight gradient
+      - Palette 12..21 (+ bottom row 151) are Marvel's low-res 1993 mountain landmass (untouched!)
+    Stores exact sky mask in Alpha (255=sky, 0=landmass) so the 4K shader draws high-res stars
+    strictly in the sky and occluded pixel-perfectly behind the low-res 1993 mountain peaks.
+    """
+    arr, cmap = decode_lbm_indexed(path)
+    arr = arr[:152, :640].copy()
+
+    star_mask = ((arr >= 1) & (arr <= 11)) | ((arr >= 48) & (arr <= 52))
+    # Also fix the single stray idx=0 pixel in the open sky (y < 151)
+    stray_sky = (arr == 0)
+    stray_sky[151, :] = False
+    replace_mask = star_mask | stray_sky
+
+    sky_grad_mask = (arr >= 22) & (arr <= 47)
+    # Replace every star pixel with the nearest sky-gradient pixel on the same row (or deep sky idx 47)
+    for y in range(152):
+        bad_xs = np.where(replace_mask[y])[0]
+        if bad_xs.size == 0:
+            continue
+        good_xs = np.where(sky_grad_mask[y])[0]
+        if good_xs.size > 0:
+            for x in bad_xs:
+                nearest = good_xs[np.argmin(np.abs(good_xs - x))]
+                arr[y, x] = arr[y, nearest]
+        else:
+            arr[y, bad_xs] = 47
+
+    rgb = cmap[arr]
+    # Exact sky vs landmass alpha mask: sky gradient (22..47) -> 255, landmass (12..21, row 151) -> 0
+    is_sky = (arr >= 22) & (arr <= 47)
+    alpha = np.where(is_sky, 255, 0).astype(np.uint8)
+    rgba = np.dstack([rgb, alpha])
+    return Image.fromarray(rgba, mode="RGBA")
 
 
 def main():
@@ -103,10 +148,12 @@ def main():
     print(f"  end_nuts.png       -> {im.size} (native END/PIC.LBM)")
 
     # 5. ALKU/HOI.LBM: Marvel's panoramic moonlit mountain horizon for Alku, U2A & PAM (native 640x152)
-    im = decode_lbm(os.path.join(REPO, "ALKU/HOI.LBM")).crop((0, 0, 640, 152))
-    im.convert("RGBA").save(os.path.join(TEX_OUT, "alku_horizon.png"), optimize=True)
-    im.crop((320, 0, 640, 152)).convert("RGBA").save(os.path.join(TEX_OUT, "u2a_bg.png"), optimize=True)
-    print(f"  alku_horizon.png   -> {im.size} (native ALKU/HOI.LBM) & u2a_bg.png -> (320, 152)")
+    #    Low-res bitmap stars removed cleanly (replaced by local sky gradient); Alpha encodes sky mask (255=sky, 0=landmass)
+    #    so the 4K shader draws crisp high-res stars strictly above the low-res 1993 mountain silhouette!
+    im = build_starless_horizon_rgba(os.path.join(REPO, "ALKU/HOI.LBM"))
+    im.save(os.path.join(TEX_OUT, "alku_horizon.png"), optimize=True)
+    im.crop((320, 0, 640, 152)).save(os.path.join(TEX_OUT, "u2a_bg.png"), optimize=True)
+    print(f"  alku_horizon.png   -> {im.size} RGBA (starless sky + alpha sky mask + native 1993 landmass)")
 
     # 6. All 21 Credits thumbnails (native 160x100 from CREDITS/PICS/*.LBM)
     cred_src_dir = os.path.join(REPO, "CREDITS/PICS")

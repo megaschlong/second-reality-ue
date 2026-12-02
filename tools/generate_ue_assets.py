@@ -326,6 +326,7 @@ if (m < 0.5)
 else if (m < 1.5)
 {
     // MODE 1: Alku Scrolling Twilight Horizon & Seamless U2A Canyon Backdrop (alku_horizon.png)
+    // Low-res 1993 pixel-art landmass (640x152, alpha=0) + crisp 4K high-res multi-layer stars in sky (alpha=1)!
     float yTop = ParamA.y;
     float yBot = ParamA.z;
     if (UV.y >= yTop && UV.y <= yBot)
@@ -334,19 +335,35 @@ else if (m < 1.5)
         // Panorama spans 2x viewport width: scrollX = 0.0 (left half) -> 0.50 (right half = U2A!)
         float2 suv = float2(saturate(UV.x * 0.50 + ParamA.x), ny);
         float2 pixUV = (floor(min(suv, 0.99999) * float2(640.0, 152.0)) + 0.5) / float2(640.0, 152.0);
-        col = Texture2DSampleLevel(MainTex, MainTexSampler, pixUV, 0.0).rgb;
-        // Subtle crisp 4K twinkling stars in upper sky — locked 1:1 to panorama suv.x so they move in exact lockstep with the non-twinkling sky stars!
-        if (ny < 0.54)
+        float4 hor = Texture2DSampleLevel(MainTex, MainTexSampler, pixUV, 0.0);
+        col = hor.rgb;
+        float skyMask = step(0.5, hor.a);
+        // High-res 4K circular multi-layer starfield locked 1:1 to panorama suv, occluded strictly behind 1993 mountains!
+        if (skyMask > 0.5)
         {
-            float2 st = float2(suv.x * (2.0 * aspect), ny) * 105.0;
-            float2 id = floor(st);
-            float2 fr = frac(st) - 0.5;
-            float h = frac(sin(dot(id, float2(127.1, 311.7))) * 43758.5453);
-            if (h > 0.978)
+            float2 starPos = float2(suv.x * (2.0 * aspect / max(0.001, (yBot - yTop))), ny);
+            float horizonFade = smoothstep(0.76, 0.42, ny);
+            for (int layer = 0; layer < 3; layer++)
             {
-                float d = length(fr);
-                float tw = 0.55 + 0.45 * sin(Time * 3.5 + h * 90.0);
-                col += smoothstep(0.13, 0.01, d) * tw * float3(0.88, 0.94, 1.0) * (1.0 - ny / 0.54) * 0.85;
+                float scale = (layer == 0) ? 54.0 : ((layer == 1) ? 102.0 : 172.0);
+                float thresh = (layer == 0) ? 0.987 : ((layer == 1) ? 0.980 : 0.976);
+                float2 st = starPos * scale;
+                float2 id = floor(st);
+                float2 fr = frac(st) - 0.5;
+                float h = frac(sin(dot(id, float2(127.1 + layer * 41.3, 311.7 + layer * 19.9))) * 43758.5453);
+                if (h > thresh)
+                {
+                    float h2 = frac(h * 173.7 + 0.31);
+                    float h3 = frac(h * 419.3 + 0.73);
+                    float2 jitter = (float2(h2, h3) - 0.5) * 0.64;
+                    float d = length(fr - jitter);
+                    float radOut = (layer == 0) ? 0.145 : ((layer == 1) ? 0.155 : 0.175);
+                    float radIn  = (layer == 0) ? 0.020 : 0.015;
+                    float tw = 0.68 + 0.32 * sin(GlobalTime * (1.8 + h2 * 3.6) + h3 * 62.83);
+                    float mag = (layer == 0) ? (0.58 + 0.48 * h3) : ((layer == 1) ? (0.28 + 0.36 * h3) : (0.10 + 0.22 * h3));
+                    float3 starTint = lerp(float3(0.72, 0.84, 1.0), float3(1.0, 0.94, 0.84), frac(h * 97.1));
+                    col += smoothstep(radOut, radIn, d) * tw * mag * horizonFade * starTint;
+                }
             }
         }
         // Soft letterbox edge feather
@@ -370,18 +387,34 @@ else if (m < 2.5)
         float ny = (UV.y - yTop) / max(0.001, (yBot - yTop));
         float2 suv = float2(saturate(UV.x * 0.50 + scrollX), ny);
         float2 pixUV = (floor(min(suv, 0.99999) * float2(640.0, 152.0)) + 0.5) / float2(640.0, 152.0);
-        float3 bg = Texture2DSampleLevel(MainTex, MainTexSampler, pixUV, 0.0).rgb;
-        if (ny < 0.54)
+        float4 hor = Texture2DSampleLevel(MainTex, MainTexSampler, pixUV, 0.0);
+        float3 bg = hor.rgb;
+        float skyMask = step(0.5, hor.a);
+        if (skyMask > 0.5)
         {
-            float2 st = float2(suv.x * (2.0 * aspect), ny) * 105.0;
-            float2 id = floor(st);
-            float2 fr = frac(st) - 0.5;
-            float h = frac(sin(dot(id, float2(127.1, 311.7))) * 43758.5453);
-            if (h > 0.978)
+            float2 starPos = float2(suv.x * (2.0 * aspect / max(0.001, (yBot - yTop))), ny);
+            float horizonFade = smoothstep(0.76, 0.42, ny);
+            for (int layer = 0; layer < 3; layer++)
             {
-                float d = length(fr);
-                float tw = 0.55 + 0.45 * sin(GlobalTime * 3.5 + h * 90.0);
-                bg += smoothstep(0.13, 0.01, d) * tw * float3(0.88, 0.94, 1.0) * (1.0 - ny / 0.54) * 0.85;
+                float scale = (layer == 0) ? 54.0 : ((layer == 1) ? 102.0 : 172.0);
+                float thresh = (layer == 0) ? 0.987 : ((layer == 1) ? 0.980 : 0.976);
+                float2 st = starPos * scale;
+                float2 id = floor(st);
+                float2 fr = frac(st) - 0.5;
+                float h = frac(sin(dot(id, float2(127.1 + layer * 41.3, 311.7 + layer * 19.9))) * 43758.5453);
+                if (h > thresh)
+                {
+                    float h2 = frac(h * 173.7 + 0.31);
+                    float h3 = frac(h * 419.3 + 0.73);
+                    float2 jitter = (float2(h2, h3) - 0.5) * 0.64;
+                    float d = length(fr - jitter);
+                    float radOut = (layer == 0) ? 0.145 : ((layer == 1) ? 0.155 : 0.175);
+                    float radIn  = (layer == 0) ? 0.020 : 0.015;
+                    float tw = 0.68 + 0.32 * sin(GlobalTime * (1.8 + h2 * 3.6) + h3 * 62.83);
+                    float mag = (layer == 0) ? (0.58 + 0.48 * h3) : ((layer == 1) ? (0.28 + 0.36 * h3) : (0.10 + 0.22 * h3));
+                    float3 starTint = lerp(float3(0.72, 0.84, 1.0), float3(1.0, 0.94, 0.84), frac(h * 97.1));
+                    bg += smoothstep(radOut, radIn, d) * tw * mag * horizonFade * starTint;
+                }
             }
         }
 

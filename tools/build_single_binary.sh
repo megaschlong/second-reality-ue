@@ -79,7 +79,8 @@ with open(payload_path, "rb") as pf:
         h.update(b)
 build_id = h.hexdigest()[:16].encode("ascii")
 
-with open(out_path, "wb") as out:
+tmp_out = out_path + ".new"
+with open(tmp_out, "wb") as out:
     with open(stub_path, "rb") as sf:
         out.write(sf.read())
     with open(payload_path, "rb") as pf:
@@ -92,6 +93,7 @@ with open(out_path, "wb") as out:
     assert len(footer) == 48
     out.write(footer)
 
-os.chmod(out_path, 0o755)
+os.chmod(tmp_out, 0o755)
+os.replace(tmp_out, out_path)
 print(f"Built {out_path}: {os.path.getsize(out_path)/(1024*1024):.1f} MiB (stub={stub_size//1024} KiB, payload={payload_size/(1024*1024):.1f} MiB, id={build_id.decode()})")
 PY
