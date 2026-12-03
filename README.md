@@ -3,7 +3,7 @@
 A faithful 4K Unreal Engine 5.8 C++ & Vulkan remake of Future Crew's legendary 1993 PC demoscene masterpiece **Second Reality**, built for Linux.
 
 ## Branches
-- **`AIs-first-attempt`** — Initial complete working Unreal Engine 5.8 port & 4K Linux Shipping build.
+- **`AIs-first-attempt`** — Initial complete working Unreal Engine 5.8 port & 4K Linux Shipping build. Somewhat amusing and enlightening if you want to see the slop.
 - **`main`** — Ongoing refinements (exact audio-visual timing sync, horizon-growing Praxis shockwave explosion, high-resolution bitmap & text restoration, and scene-by-scene visual polish).
 
 ## Features
